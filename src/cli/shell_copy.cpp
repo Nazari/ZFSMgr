@@ -562,16 +562,28 @@ bool cmdRsync(Estado& e, const LineaAnalizada& linea) {
                 }
                 dirPreparado = B::trim(AV::preparedPath(prepOut));
             }
+            // A job on the sending machine, as `rsync` within one machine already was: it is
+            // followed in «jobs» with its bytes and rate, and it can be stopped. Waiting here
+            // only with `--wait`, and for `--check`, whose report is what is wanted now.
+            const bool comoTrabajo = !simula && !pet.tiene("--wait");
             std::string salidaEnvio;
             const auto hecho =
                 TR::launchTreeJob(e.ses->transporte, llama, src, dst, par.first, dirPreparado,
-                                  /*mismaConexion=*/false, e.ses->verboso, /*comoTrabajo=*/false,
+                                  /*mismaConexion=*/false, e.ses->verboso, comoTrabajo,
                                   borra && !fichero, simula, &salidaEnvio);
             if (hecho.failure != TR::JobFailure::None_) {
                 std::fprintf(stderr, "%s: %s\n", TR::labelOf(hecho.failure).c_str(),
                              hecho.detail.c_str());
                 todoBien = false;
                 break;
+            }
+            if (comoTrabajo) {
+                imprimeTrabajo(e, hecho.id, origen.connection);
+                std::fprintf(
+                    stderr,
+                    TC("t_en_marcha__e494cb", "en marcha como trabajo %s; siga con «job %s»\n"),
+                    hecho.id.c_str(), hecho.id.c_str());
+                continue;
             }
             std::fputs(salidaEnvio.c_str(), stdout);
             avisaSinMetadatos(salidaEnvio);

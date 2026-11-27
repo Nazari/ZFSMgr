@@ -1926,7 +1926,41 @@ ExecResult runTreeSendToPeerCapture(const std::vector<std::string>& params) {
     std::uint64_t bytesLiteralesTotal = 0;
     std::uint64_t bytesAhorrados = 0;
     std::string errLectura;
+    // Progress, for the job this runs in (outside one these report nothing): how much of the
+    // tree is done, as the target will have it —a patched file counts whole, a hole counts its
+    // length—, against what the plan has to transfer. Without it a sync between machines was a
+    // job at 0 B from start to end, and «Stop» did not stop it.
+    std::uint64_t hecho = 0;
+    std::size_t ficherosHechos = 0;
+    std::size_t ficherosTotal = 0;
     for (const AR::Operation& o : plan.operations) {
+        if (o.action == AR::Action::Send) {
+            ++ficherosTotal;
+        }
+    }
+    const auto t0 = std::chrono::steady_clock::now();
+    auto ultimaNota = t0 - std::chrono::seconds(1);
+    const auto anota = [&](bool ahora) {
+        const auto t = std::chrono::steady_clock::now();
+        if (!ahora && t - ultimaNota < std::chrono::seconds(1)) {
+            return;
+        }
+        ultimaNota = t;
+        const double secs = std::chrono::duration<double>(t - t0).count();
+        reportJobCounters(
+            hecho, secs > 0.0 ? (static_cast<double>(hecho) / secs) / (1024.0 * 1024.0) : 0.0,
+            static_cast<long>(secs));
+        reportJobProgress("[TREE] " + std::to_string(ficherosHechos) + " of "
+                          + std::to_string(ficherosTotal) + " files, " + std::to_string(hecho)
+                          + " of " + std::to_string(plan.bytes) + " bytes");
+    };
+    bool cancelado = false;
+    for (const AR::Operation& o : plan.operations) {
+        if (jobCancelRequested()) {
+            cancelado = true;
+            bien = false;
+            break;
+        }
         // ¿Hay firmas de este fichero? Entonces va como PARCHE y no entero.
         const auto itF = (o.action == AR::Action::Send) ? firmas.find(o.entry.path) : firmas.end();
         if (itF != firmas.end()) {
@@ -1964,6 +1998,9 @@ ExecResult runTreeSendToPeerCapture(const std::vector<std::string>& params) {
                 if (!bien) {
                     break;
                 }
+                hecho += o.entry.size;
+                ++ficherosHechos;
+                anota(false);
                 continue;
             }
             // Si el delta no se pudo calcular, se manda entero: es lento, no es incorrecto.
@@ -1980,11 +2017,19 @@ ExecResult runTreeSendToPeerCapture(const std::vector<std::string>& params) {
         bien = AR::readStretches(
             rutaLocalDe(o.entry.path), o.entry.size,
             [&](const char* datos, std::size_t n) {
-                if (datos == nullptr) {
-                    return mandaTodo(sock, "h " + std::to_string(n) + "\n");
+                // A big file is the whole wait: «Stop» is looked at between its pieces too.
+                if (jobCancelRequested()) {
+                    cancelado = true;
+                    return false;
                 }
-                return mandaTodo(sock, "d " + std::to_string(n) + "\n")
-                       && mandaTodo(sock, datos, n);
+                const bool ok = datos == nullptr ? mandaTodo(sock, "h " + std::to_string(n) + "\n")
+                                                 : mandaTodo(sock, "d " + std::to_string(n) + "\n")
+                                                       && mandaTodo(sock, datos, n);
+                if (ok) {
+                    hecho += n;
+                    anota(false);
+                }
+                return ok;
             },
             errLectura);
         if (bien) {
@@ -1993,6 +2038,17 @@ ExecResult runTreeSendToPeerCapture(const std::vector<std::string>& params) {
         if (!bien) {
             break;
         }
+        ++ficherosHechos;
+        anota(false);
+    }
+    anota(true);
+    if (cancelado) {
+        // What arrived stays: like an interrupted rsync, the target is partly synced and the
+        // next pass sends only what is still different.
+        closeTransferSocket(sock);
+        r.rc = 125;
+        ponCodigo(r, "cancelled_by_user", {});
+        return r;
     }
     if (bien) {
         bien = mandaTodo(sock, "E\n");
