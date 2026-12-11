@@ -150,6 +150,9 @@ std::vector<std::string> peerList();
 // Any `zfs <op> …`, with the argv encoded. The daemon runs it with execvp and checks that
 // `op` is on its allow-list.
 std::vector<std::string> zfsGeneric(const std::string& encodedArgv);
+// What a send would carry (`zfs send -n`), without a stream or a job.
+std::vector<std::string> sendDryRun(const std::string& snapshot, const std::string& base,
+                                    const std::string& flags);
 std::vector<std::string> zpoolGeneric(const std::string& encodedArgv);
 // Creating a dataset is a verb of its own and not a generic `zfs create` **because it can
 // carry an encryption passphrase**: the daemon receives it in the RPC payload and hands it to

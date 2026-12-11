@@ -296,6 +296,34 @@ bool cmdSend(Estado& e, const LineaAnalizada& linea) {
         }
     }
 
+    // A dry run (`-n`) is answered here, from the source, and nothing is launched: `zfs send
+    // -n` writes no stream, so as a job the receiver waited for data that never came and
+    // failed with «failed to read from stream» —four jobs on 2026-12-11 for one «ensayo»—.
+    // It goes after `--level` so that the estimate is of the base that would really be used.
+    if (B::zfsprops::asksDryRun(banderasSend)) {
+        if (pet.tiene("--resume") || pet.tiene("--discard-partial") || !ficheroDestino.empty()) {
+            std::fputs(TC("t_send_ensayo_solo",
+                          "«-n» dice qué mandaría el snapshot: no va con «--resume», "
+                          "«--discard-partial» ni con un fichero de destino\n"),
+                       stderr);
+            e.ultimoRc = 2;
+            return false;
+        }
+        std::string salida;
+        if (!agente(e, origen, PET::sendDryRun(origen.zfsName(), base, banderasSend), salida,
+                    120000)) {
+            return false;
+        }
+        if (!B::trim(salida).empty()) {
+            std::fprintf(stdout, "%s%s", salida.c_str(), salida.back() == '\n' ? "" : "\n");
+            std::fflush(stdout);
+        }
+        std::fprintf(stderr, TC("t_send_ensayo_hecho", "ensayo: no se ha mandado nada a %s\n"),
+                     textoDe(destino).c_str());
+        e.ultimoRc = 0;
+        return true;
+    }
+
     // ¿Una recepción a medias en el destino?
     //
     // Si la hay, `zfs recv` no acepta otro envío hasta que se decida qué hacer con ella, y lo

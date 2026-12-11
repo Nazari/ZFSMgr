@@ -1270,6 +1270,8 @@ const TablaDeVerbos& tablaDeVerbos() {
         // socket y una tubería propia, en vez de entregarle el descriptor del socket a `zfs`.
         t.pon({"--zfs-send-to-peer"},
               [](const Peticion& p) -> ExecResult { return runZfsSendToPeerCapture(p.params); });
+        t.pon({"--zfs-send-dry-run"},
+              [](const Peticion& p) -> ExecResult { return runZfsSendDryRunCapture(p.params); });
         // El árbol de ficheros por el mismo transporte que el flujo de ZFS. Es lo que le da a
         // Windows una sincronización con borrado y con pasada en seco, que por el respaldo de
         // tar no tenía. Ver el bloque grande de arriba.

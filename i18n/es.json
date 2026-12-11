@@ -1480,6 +1480,8 @@
     "t_send_ficheros_2": "Un directorio no es un fichero: solo vale si es el punto de montaje de un dataset, o la raíz de «.zfs/snapshot/<s>» como origen. Con un fichero de origen no valen «--base», las banderas de zfs send ni «--resume»: el flujo ya se hizo.",
     "t_send_hay_parcial": "%s tiene una recepción que se cortó a medias, y no acepta otro envío hasta decidir qué hacer con ella:\n  --resume            la continúa desde donde quedó\n  --discard-partial   la descarta (se pierde lo recibido) y empieza de cero\n",
     "t_send_level": "--level",
+    "t_send_ensayo_solo": "«-n» dice qué mandaría el snapshot: no va con «--resume», «--discard-partial» ni con un fichero de destino\n",
+    "t_send_ensayo_hecho": "ensayo: no se ha mandado nada a %s\n",
     "t_send_level_al_dia": "%s ya está nivelado con %s\n",
     "t_send_level_base": "nivelar desde %s\n",
     "t_send_level_conflicto": "%s tiene snapshots más nuevos que la base que el origen no tiene (%s): nivelar los destruiría\n",

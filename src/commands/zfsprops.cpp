@@ -130,6 +130,26 @@ bool areValidSendFlags(const std::string& cadena, std::string& mala) {
     return true;
 }
 
+bool asksDryRun(const std::string& cadena) {
+    std::istringstream iss(cadena);
+    std::string tok;
+    while (iss >> tok) {
+        if (tok == "-n") {
+            return true;
+        }
+        // The value of `-X` is a dataset name, which may well contain an «n».
+        if (const SendFlag* b = buscaBanderaSend(tok); b && b->value) {
+            iss >> tok;
+            continue;
+        }
+        if (tok.size() > 2 && tok[0] == '-' && tok[1] != '-'
+            && tok.find('n') != std::string::npos) {
+            return true;
+        }
+    }
+    return false;
+}
+
 }  // namespace zfsmgr::base::zfsprops
 
 namespace zfsmgr::base::zfsprops {

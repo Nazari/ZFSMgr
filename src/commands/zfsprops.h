@@ -74,4 +74,12 @@ const std::vector<SendFlag>& sendFlagCatalog();
 // it returns false and leaves the offending token in `bad`.
 bool areValidSendFlags(const std::string& text, std::string& bad);
 
+// Do those flags ask for a dry run (`-n`, alone or grouped as in «-nv»)?
+//
+// A dry run is not a transfer: `zfs send -n` writes no stream, so as a job the receiver
+// waits for data that never comes and fails with «failed to read from stream». Whoever
+// launches a transfer asks this first and runs the estimate instead; the daemon refuses
+// `-n` on its transfer verbs, in case a client does not.
+bool asksDryRun(const std::string& text);
+
 }  // namespace zfsmgr::base::zfsprops

@@ -3505,6 +3505,14 @@ void caso48() {
         igual(mala, "-wLZ", "send: y se señala el grupo entero, no una letra suelta");
         comprobar(!areValidSendFlags("-wX", mala),
                   "send: un grupo con una que lleva valor tampoco: no se sabe dónde empieza");
+        // A dry run writes no stream: it must be told apart from a transfer.
+        using zfsmgr::base::zfsprops::asksDryRun;
+        comprobar(asksDryRun("-w -n") && asksDryRun("-nv") && asksDryRun("-wLn"),
+                  "send: -n, alone or grouped, is a dry run");
+        comprobar(!asksDryRun("") && !asksDryRun("-w -L") && !asksDryRun("-v -P"),
+                  "send: without -n it is not");
+        comprobar(!asksDryRun("-R -X tank/nombre") && asksDryRun("-R -X tank/nombre -n"),
+                  "send: an «n» inside the value of -X does not count");
     }
 }
 

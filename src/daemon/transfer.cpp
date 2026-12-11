@@ -2465,6 +2465,40 @@ std::vector<std::string> argvDeZfsSend(const std::string& snap, const std::strin
     return sendArgs;
 }
 
+ExecResult runZfsSendDryRunCapture(const std::vector<std::string>& params) {
+    ExecResult r;
+    if (params.empty() || trim(params[0]).empty()) {
+        r.rc = 2;
+        ponCodigo(r, "usage",
+                  {"zfsmgr-agent --zfs-send-dry-run <snap> [<base_snap> [<send_flags>]]"});
+        return r;
+    }
+    const std::string snap = trim(params[0]);
+    const std::string baseSnap = params.size() > 1 ? trim(params[1]) : std::string();
+    std::string flagsStr = params.size() > 2 ? trim(params[2]) : std::string();
+    std::string mala;
+    if (!zfsmgr::base::zfsprops::areValidSendFlags(flagsStr, mala)) {
+        r.rc = 2;
+        ponCodigo(r, "send_flag_not_allowed", {mala});
+        return r;
+    }
+    if (!zfsmgr::base::zfsprops::asksDryRun(flagsStr)) {
+        flagsStr += " -n";
+    }
+    const std::string conEspacios = " " + flagsStr + " ";
+    if (conEspacios.find(" -v ") == std::string::npos
+        && conEspacios.find(" -P ") == std::string::npos) {
+        flagsStr += " -v";
+    }
+    r = runExecCapture("zfs", argvDeZfsSend(snap, baseSnap, flagsStr, std::string()));
+    // `zfs send -n -v` writes its estimate on stderr when it succeeds: here it is the answer.
+    if (r.rc == 0 && trim(r.out).empty()) {
+        r.out = r.err;
+        r.err.clear();
+    }
+    return r;
+}
+
 ExecResult runZfsSendToPeerCapture(const std::vector<std::string>& params,
                                    const TransferProgressFn& onProgress,
                                    const std::string& ficheroOrigen) {
@@ -2497,6 +2531,10 @@ ExecResult runZfsSendToPeerCapture(const std::vector<std::string>& params,
         if (!zfsmgr::base::zfsprops::areValidSendFlags(flagsStr, mala)) {
             r.rc = 2;
             ponFallo(r, 2, "send_flag_not_allowed", {mala});
+            return r;
+        }
+        if (zfsmgr::base::zfsprops::asksDryRun(flagsStr)) {
+            ponFallo(r, 2, "send_dry_run_not_transfer", {});
             return r;
         }
     }

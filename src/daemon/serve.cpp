@@ -882,6 +882,9 @@ ExecResult rpcZfsSendToPeerAsync(ServerState&, const std::string&,
                && !zfsmgr::base::zfsprops::areValidSendFlags(rpcArgs[5], malaBandera)) {
         exec.rc = 2;
         ponCodigo(exec, "send_flag_not_allowed", {malaBandera});
+    } else if (rpcArgs.size() > 5 && zfsmgr::base::zfsprops::asksDryRun(rpcArgs[5])) {
+        exec.rc = 2;
+        ponCodigo(exec, "send_dry_run_not_transfer", {});
     } else if (const std::string falta = instantaneaQueFalta(rpcArgs); !falta.empty()) {
         // Said here, where the send was asked for: as a job it would be accepted, connect to
         // the receiver and only then find out.
@@ -1616,6 +1619,10 @@ void serveZfsSendStream(SSL* ssl, NativeSock clientFd, const std::vector<std::st
     }
     if (!zfsmgr::base::zfsprops::areValidSendFlags(flags, malaBandera)) {
         respondeError("send_flag_not_allowed", {malaBandera});
+        return;
+    }
+    if (zfsmgr::base::zfsprops::asksDryRun(flags)) {
+        respondeError("send_dry_run_not_transfer", {});
         return;
     }
     // The same check as --zfs-send-to-peer-async, which takes snap at 0, base at 4, token at 6.

@@ -257,6 +257,11 @@ std::vector<std::string> zfsGeneric(const std::string& argvCodificado) {
     return withOne("--mutate-zfs-generic", argvCodificado);
 }
 
+std::vector<std::string> sendDryRun(const std::string& instantanea, const std::string& base,
+                                    const std::string& banderas) {
+    return {"--zfs-send-dry-run", instantanea, base, banderas};
+}
+
 std::vector<std::string> zpoolGeneric(const std::string& argvCodificado) {
     return withOne("--mutate-zpool-generic", argvCodificado);
 }

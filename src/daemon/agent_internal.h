@@ -1055,6 +1055,10 @@ SpawnedStdout spawnReadingStdout(const std::string& program, const std::vector<s
 // (zfsprops::areValidSendFlags): this runs with privileges.
 std::vector<std::string> argvDeZfsSend(const std::string& snap, const std::string& baseSnap,
                                        const std::string& flagsStr, const std::string& resumeToken);
+// `--zfs-send-dry-run <snap> [<base> [<flags>]]`: what a send WOULD carry, from `zfs send -n`
+// with the same snapshot, base and flags, without a stream or a job. `-v` is added when the
+// flags have neither `-v` nor `-P`: without one of them a dry run says nothing at all.
+ExecResult runZfsSendDryRunCapture(const std::vector<std::string>& params);
 // `--zfs-send-stream`: the answer is the stream itself, on the same TLS connection the caller
 // opened. After a first JSON line ({"rc":0,"stream":1}, or the usual error answer), frames of a
 // 4-byte big-endian length and that many bytes; a frame of length 0 ends it, and one JSON line
