@@ -1117,6 +1117,8 @@
     "t_send_level_q": "The base is the newest snapshot both share, by guid: what «Level» does.",
     "t_ej_send_level": "only what is new since the last snapshot in common",
     "t_send_level_solo": "«--level» finds the base itself: not with «--base», with files or with «--resume»/«--discard-partial»\n",
+    "t_destroy_ensayo_no": "«-n» is a dry run only for a dataset or a snapshot; for %s there is none, and nothing was touched\n",
+    "t_destroy_ensayo_hecho": "dry run: nothing was destroyed\n",
     "t_send_ensayo_solo": "«-n» says what the snapshot would send: it does not go with «--resume», «--discard-partial» or a destination file\n",
     "t_send_ensayo_hecho": "dry run: nothing was sent to %s\n",
     "t_send_level_al_dia": "%s is already level with %s\n",

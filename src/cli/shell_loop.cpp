@@ -44,7 +44,9 @@ bool ejecutaConPatrones(Estado& e, const std::string& orden, const LineaAnalizad
             q.irreversible = true;
             q.escribir = std::to_string(destinos.size());
         }
-        if (!confirma(e, q)) {
+        // A dry run of `destroy` touches nothing: no question. Each one answers with -n.
+        const bool ensayo = orden == "destroy" && an.tiene("-n");
+        if (!ensayo && !confirma(e, q)) {
             e.ultimoRc = 1;
             return false;
         }

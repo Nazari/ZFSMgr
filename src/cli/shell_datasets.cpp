@@ -76,6 +76,24 @@ bool cmdDestroy(Estado& e, const LineaAnalizada& linea) {
         return false;
     }
     const ZfsmUrl& destino = pet.objetivo;
+    // `-n` is a dry run only where `zfs destroy` does it: a dataset or a snapshot. A file,
+    // a connection or a pool (`zpool destroy` has no -n) would be deleted for real, so it is
+    // refused there instead of ignored —ignoring it is what destroyed things on 2026-12-22—.
+    const bool ensayo = pet.tiene("-n");
+    const bool esPool =
+        nodoDe(destino) == Nodo::Dataset && destino.isPoolRoot() && destino.snapshot.empty();
+    if (ensayo
+        && ((B::toLowerAscii(destino.section) == B::zfsmSection::kContent
+             && !destino.detail.empty())
+            || nodoDe(destino) == Nodo::Conexion || esPool)) {
+        std::fprintf(stderr,
+                     TC("t_destroy_ensayo_no",
+                        "«-n» solo hace ensayo con un dataset o un snapshot; sobre %s no hay "
+                        "ensayo posible, y no se ha tocado nada\n"),
+                     textoDe(destino).c_str());
+        e.ultimoRc = 2;
+        return false;
+    }
     if (B::toLowerAscii(destino.section) == B::zfsmSection::kContent && !destino.detail.empty()) {
         return borraContenido(e, pet, destino);
     }
@@ -106,7 +124,7 @@ bool cmdDestroy(Estado& e, const LineaAnalizada& linea) {
     }
     // En un POOL, `destroy` es `zpool destroy`: `zfs destroy` sobre el dataset raíz de un
     // pool no funciona, así que es la única lectura posible.
-    if (nodoDe(destino) == Nodo::Dataset && destino.isPoolRoot() && destino.snapshot.empty()) {
+    if (esPool) {
         Pregunta q;
         q.titulo = B::format(T("t_pq_destroy_pool_t", "Destruir el pool %1 en %2"),
                              {destino.pool, destino.connection});
@@ -140,6 +158,29 @@ bool cmdDestroy(Estado& e, const LineaAnalizada& linea) {
         return false;
     }
     const bool recursivo = pet.tiene("-r") || pet.tiene("-R");
+    // `-n`, `-v`, `-p` and `-d` go to `zfs destroy` as written, by the generic path: the
+    // typed verb only knows -f, -r and -R. Before, they were dropped without a word.
+    std::vector<std::string> argvNativo{"destroy"};
+    bool conBanderas = false;
+    for (const std::string& b : pet.nativas()) {
+        argvNativo.push_back(b);
+        conBanderas = conBanderas || (b != "-f" && b != "-r" && b != "-R");
+    }
+    if (ensayo) {
+        // Without -v or -p, `zfs destroy -n` says nothing at all.
+        if (!pet.tiene("-v") && !pet.tiene("-p")) {
+            argvNativo.push_back("-v");
+        }
+        argvNativo.push_back(objetivo);
+        if (!zfsGeneric(e, destino, argvNativo)) {
+            return false;
+        }
+        std::fflush(stdout);
+        std::fprintf(stderr, TC("t_destroy_ensayo_hecho", "ensayo: no se ha borrado nada\n"));
+        e.ultimoRc = 0;
+        return true;
+    }
+    argvNativo.push_back(objetivo);
     // La pregunta dice QUÉ se va a borrar y con qué alcance: «¿seguro?» a secas es lo que
     // hace que se conteste que sí sin leer.
     Pregunta q;
@@ -172,12 +213,16 @@ bool cmdDestroy(Estado& e, const LineaAnalizada& linea) {
         return false;
     }
     std::string out;
-    if (!agente(e, destino,
-                INST::argvDestroy(objetivo, pet.tiene("-f"),
-                                  pet.tiene("-R")   ? INST::Scope::Dependents
-                                  : pet.tiene("-r") ? INST::Scope::Descendants
-                                                    : INST::Scope::Only),
-                out)) {
+    if (conBanderas) {
+        if (!zfsGeneric(e, destino, argvNativo)) {
+            return false;
+        }
+    } else if (!agente(e, destino,
+                       INST::argvDestroy(objetivo, pet.tiene("-f"),
+                                         pet.tiene("-R")   ? INST::Scope::Dependents
+                                         : pet.tiene("-r") ? INST::Scope::Descendants
+                                                           : INST::Scope::Only),
+                       out)) {
         return false;
     }
     std::fprintf(stderr, TC("t_destruido__e8a7d6", "destruido %s\n"), objetivo.c_str());
