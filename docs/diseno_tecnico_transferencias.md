@@ -11,6 +11,9 @@ existen** y están servidos por RPC.
     --mutate-copy-tree        --dump-copy-tree-pending --mutate-rsync-local
     --mutate-sync-temp-tar-source  --mutate-sync-temp-tar-dest  --dump-zfs-diff
 
+(Los dos `--mutate-sync-temp-tar-*`, `--mutate-rsync-local` y la tubería `tar` de «Desde
+Dir» se retiraron después: hoy los ficheros van por el árbol entre daemons.)
+
 Lo que falta es la ORQUESTACIÓN: quién envía, quién recibe, por qué camino, qué se hace
 cuando ese camino no se puede montar, y cómo se reanuda lo que se cortó. Eso vive hoy dentro
 de `src/mainwindow_transfer.cpp`, que enlaza Qt, así que el servidor web no puede llamarlo.

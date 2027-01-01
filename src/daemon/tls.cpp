@@ -7,20 +7,6 @@
 
 namespace zfsmgr::agent {
 
-int runMutateShellGeneric(const std::string& payloadB64) {
-    std::string decoded;
-    if (!decodeBase64(payloadB64, decoded)) {
-        std::cerr << "invalid shell payload\n";
-        return 2;
-    }
-    decoded = trim(decoded);
-    if (decoded.empty()) {
-        std::cerr << "empty shell payload\n";
-        return 2;
-    }
-    return runExecStreaming("sh", {"-lc", decoded});
-}
-
 #ifdef HAVE_LIBZFS_CORE
 // ── libzfs_core native helpers (subprocess fallback used on any lzc error) ──
 

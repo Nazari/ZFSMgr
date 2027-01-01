@@ -281,16 +281,10 @@ bool extractLocalAgentArgs(const std::string& remoteCmd, std::vector<std::string
         return false;
     }
     const std::string cmd = trim(parsed.front());
-    // El resultado de esta función se usa para DESVIAR la orden al RPC. Hay verbos que el
-    // daemon no sirve por ahí a propósito —transportan flujos por la entrada o la salida
-    // estándar, y --mutate-shell-generic además ejecuta shell arbitrario como root—, así
-    // que desviarlos es garantizar un «unknown command».
+    // The result is used to DIVERT the command to the RPC.
     if (!(cmd == "--health" || cmd == "--heartbeat" || startsWith(cmd, "--dump-")
           || startsWith(cmd, "--mutate-"))) {
         return false;
-    }
-    if (H::isCliOnlyAgentCommand(cmd)) {
-        return false;  // se queda en el camino clásico; el RPC no lo sirve
     }
     argsOut = parsed;
     return true;

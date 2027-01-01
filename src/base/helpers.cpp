@@ -599,14 +599,6 @@ std::string sshHostKeyProblemHint(const std::string& sshStderr) {
     return std::string();
 }
 
-bool isCliOnlyAgentCommand(const std::string& verb) {
-    // These are not served over RPC on purpose: they carry streams on standard input and
-    // output, which the RPC channel does not.
-    const std::string v = trim(verb);
-    return v == "--mutate-shell-generic" || v == "--mutate-sync-temp-tar-source"
-           || v == "--mutate-sync-temp-tar-dest";
-}
-
 std::string windowsGptTypeName(const std::string& guid) {
     std::string g = trim(guid);
     if (g.size() > 2 && g.front() == '{' && g.back() == '}') {

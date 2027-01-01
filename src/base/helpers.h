@@ -190,9 +190,6 @@ bool sshKeyMissing(const ConnectionProfile& p, std::string& ruta);
 // reinstalar un daemon: reiniciarlo corta a medias lo que esté copiando.
 std::vector<std::string> activeJobIds(const std::string& jobListOutput);
 
-// Verbs that exist only on the agent's command line, never over RPC.
-bool isCliOnlyAgentCommand(const std::string& verb);
-
 // Splits the way a POSIX shell would. It survives only as the oracle for the tests of the
 // string rendering.
 std::vector<std::string> posixShellSplitArgs(const std::string& s);

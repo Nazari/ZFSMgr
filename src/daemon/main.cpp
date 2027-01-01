@@ -98,30 +98,6 @@ int main(int argc, char* argv[]) {
         return 0;
     }
 
-#ifndef _WIN32
-    if (cmd == "--mutate-sync-temp-tar-source") {
-        if (args.size() < 3) {
-            printUsage(args[0].c_str());
-            return 2;
-        }
-        return runSyncTempTarSource(std::vector<std::string>(args.begin() + 2, args.end()));
-    }
-    if (cmd == "--mutate-sync-temp-tar-dest") {
-        if (args.size() < 3) {
-            printUsage(args[0].c_str());
-            return 2;
-        }
-        return runSyncTempTarDest(std::vector<std::string>(args.begin() + 2, args.end()));
-    }
-#endif
-    if (cmd == "--mutate-shell-generic") {
-        if (args.size() < 3) {
-            printUsage(args[0].c_str());
-            return 2;
-        }
-        return runMutateShellGeneric(args[2]);
-    }
-
     if (cmd == "--tree-recv-listen") {
         if (args.size() < 3) {
             printUsage(args[0].c_str());

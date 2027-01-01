@@ -3218,11 +3218,7 @@ void caso45() {
             comprobar(a.size() == 1 && a[0] == "--health", "extractLocalAgentArgs: --health");
         }
         {
-            // Los verbos que el daemon NO sirve por RPC se quedan fuera a proposito.
             std::vector<std::string> a;
-            comprobar(!T::extractLocalAgentArgs(
-                          daemonpayload::unixBinPath() + " --mutate-shell-generic 'zfs list'", a),
-                      "extractLocalAgentArgs: --mutate-shell-generic no se desvia al RPC");
             comprobar(!T::extractLocalAgentArgs("zfs list -H -p", a),
                       "extractLocalAgentArgs: sin marcador, no es del agente");
         }

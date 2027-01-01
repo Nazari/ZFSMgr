@@ -311,7 +311,8 @@ entregar credenciales desde el CLI. Queda dicho aquí porque el síntoma no señ
 - `daemon_main.cpp:3541` — `--mutate-shell-generic`, que ejecuta shell arbitrario como
   root. **No se puede borrar sin más**: respalda la orden libre de la lista de pendientes,
   que el usuario escribe a mano, y el plan B de las transferencias. Es el final del plan
-  por fases, no un barrido.
+  por fases, no un barrido. **Retirado del todo en enero de 2027**, cuando ya no quedaba
+  nadie que lo llamara.
 - `daemon_main.cpp:7869` — el `popen` de `zpool events -f`. La cadena es **constante**: no
   entra ningún dato de nadie, así que no hay superficie de inyección. Lo que compra el
   shell es `stdbuf -oL` con respaldo y la redirección de errores.

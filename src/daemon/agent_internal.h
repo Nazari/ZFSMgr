@@ -638,8 +638,6 @@ ExecResult runRemoveContentCapture(const std::vector<std::string>& params);
 ExecResult runRemoveTreeCapture(const std::vector<std::string>& params);
 ExecResult runMutateAdvancedFromDirPrepareCapture(const std::vector<std::string>& params);
 #ifndef _WIN32
-extern std::atomic<pid_t> g_streamChildPid;
-void onStreamSignal(int);
 // ── Hacia Dir: dataset -> directorio plano ───────────────────────────────────
 // Reimplementación fiel del shell antiguo, cuyas garantías se habían perdido al
 // pasar a nativo. La versión intermedia hacía rsync DIRECTAMENTE sobre el destino y
@@ -689,18 +687,12 @@ struct StrandedAltMount {
 
 std::vector<StrandedAltMount> findStrandedAltMounts();
 ExecResult runRepairAltMountpointsCapture(bool apply);
-int runStreamPair(const std::vector<std::string>& producer,
-                  const std::vector<std::string>& consumer);
-bool validSyncCodec(const std::string& codec);
-int runSyncTempTarSource(const std::vector<std::string>& params);
-int runSyncTempTarDest(const std::vector<std::string>& params);
 #endif  // _WIN32
 #ifdef __APPLE__
 std::set<std::string> zvolsExpuestosMacos();
 #endif
 ExecResult conDispositivoDeVolumen(ExecResult lista);
 ExecResult runCopyLocalCapture(const std::string& payloadB64);
-int runMutateShellGeneric(const std::string& payloadB64);
 #ifdef HAVE_LIBZFS_CORE
 bool lzcEnsureInit();
 ExecResult lzcSnapshotOne(const std::string& snapName);
