@@ -1688,7 +1688,7 @@ ruta de una propiedad heredable en vez de consultar los montajes de verdad**.
 
 ### El intérprete, un guion menos
 
-`ls #content` listaba con `ls -lA` por SSH en Unix y con `Get-ChildItem` en Windows, y su
+`ls +content` listaba con `ls -lA` por SSH en Unix y con `Get-ChildItem` en Windows, y su
 comentario decía que el agente no tenía verbo para esto. Sí lo tiene —`--dump-dir-list`, el
 que usa el servidor web—. Se gana más que quitar dos guiones: los dos formatos eran
 **distintos**, así que la misma orden enseñaba unas columnas en Unix y otras en Windows. Y el
@@ -1794,7 +1794,7 @@ se llevaría por delante lo que ya hubiera en el destino.
 
 Buena parte de la conversión se hizo con expresiones regulares, y eso se comprueba
 ejecutando, no leyendo. Contra `tpool` y las cuatro máquinas: `ls` en los cuatro equipos, las
-secciones `#properties`, `#permissions` y `#content`, y el ciclo completo de una instantánea
+secciones `+properties`, `+permissions` y `+content`, y el ciclo completo de una instantánea
 —crear, clonar, destruir el clon, destruir la instantánea— por el intérprete.
 
 ## Fase 5 — los verbos que faltaban para poder borrar el shell de Qt

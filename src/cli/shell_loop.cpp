@@ -196,7 +196,7 @@ bool ejecutaConPatrones(Estado& e, const std::string& orden, const LineaAnalizad
             return false;
         }
         bool enRuta = false;
-        bool enContenido = false;  // con `*`, `?` o `[` en #content; las llaves solas no
+        bool enContenido = false;  // con `*`, `?` o `[` en +content; las llaves solas no
         for (const PiezaCruda& pz : piezasDe(u)) {
             if (pz.clase == Pieza::Detalle) {
                 enContenido = enContenido || pz.crudo.find_first_of("*?[") != std::string::npos;
@@ -204,7 +204,7 @@ bool ejecutaConPatrones(Estado& e, const std::string& orden, const LineaAnalizad
                 enRuta = true;
             }
         }
-        // `#content/{a,b,dir}` sin comodines es lo que `rsync` ya entendía por sí mismo: tal cual.
+        // `+content/{a,b,dir}` sin comodines es lo que `rsync` ya entendía por sí mismo: tal cual.
         if (!enRuta && !enContenido) {
             return f(e, an);
         }

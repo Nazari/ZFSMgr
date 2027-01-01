@@ -26,7 +26,9 @@ bool seDejaTalCual(unsigned char c) {
     }
     switch (c) {
         case '-': case '.': case '_': case '~':   // los «no reservados» del RFC
-        case ':': case '+': case ',': case '=':   // legales en un tramo y usados por ZFS
+        case ':':
+        case ',':
+        case '=':  // legal in a segment and used by ZFS
             return true;
         default:
             return false;
@@ -124,11 +126,17 @@ bool parseZfsmUrl(const std::string& texto, ZfsmUrl& out, std::string& error) {
     // se confundan con los separadores de la parte ZFS.
     std::string fragmento;
     bool habiaFragmento = false;
-    const std::size_t almohadilla = resto.find('#');
+    const std::size_t almohadilla = resto.find(kSectionMark);
     if (almohadilla != std::string::npos) {
         habiaFragmento = true;
         fragmento = resto.substr(almohadilla + 1);
         resto = resto.substr(0, almohadilla);
+    }
+    // «#» is ZFS's bookmark mark, kept for them; until they are supported it is refused here
+    // rather than passed on to `zfs`, which would answer with an error about its own syntax.
+    if (resto.find('#') != std::string::npos) {
+        error = i18n::tr("t_cmd_zfsmurl_bookmark", "los bookmarks ('#') aún no están soportados");
+        return false;
     }
 
     // Autoridad: hasta la primera barra.
@@ -210,7 +218,7 @@ bool parseZfsmUrl(const std::string& texto, ZfsmUrl& out, std::string& error) {
             return false;
         }
         if (partes.empty()) {
-            error = i18n::tr("t_cmd_zfsmurl_sin_seccion", "'#' sin sección");
+            error = i18n::tr("t_cmd_zfsmurl_sin_seccion", "'+' sin sección");
             return false;
         }
         out.section = toLowerAscii(partes.front());
@@ -245,7 +253,7 @@ std::string formatZfsmUrl(const ZfsmUrl& u) {
         s += percentEncodeSegment(u.snapshot);
     }
     if (!u.section.empty()) {
-        s += "#";
+        s += kSectionMark;
         s += percentEncodeSegment(u.section);
         for (const std::string& d : u.detail) {
             s += "/";

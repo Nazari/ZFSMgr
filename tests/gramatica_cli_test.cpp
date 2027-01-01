@@ -66,9 +66,9 @@ int main(int argc, char** argv) {
     // Es como se escribe a mano —`{a*, b*}`—, y el espacio partía la línea en dos
     // componentes: la orden fallaba por sintaxis antes de llegar a mirar el patrón.
     {
-        const auto a = analizaLinea("ls freebsd/zroot#properties/{a*, b*}");
+        const auto a = analizaLinea("ls freebsd/zroot+properties/{a*, b*}");
         comprueba(a.error.empty(), "patrones: {a*, b*} con espacio se analiza sin error");
-        igual(a.objetivo, "freebsd/zroot#properties/{a*, b*}",
+        igual(a.objetivo, "freebsd/zroot+properties/{a*, b*}",
               "patrones: el grupo con espacio llega entero como destino");
     }
     {
@@ -172,10 +172,10 @@ int main(int argc, char** argv) {
     }
     {
         // Un nombre suelto, relativo a la posición: antes moría con la línea de uso.
-        const auto a = analizaLinea("send oses --from zfsm://local/back#content/x.zfs");
+        const auto a = analizaLinea("send oses --from zfsm://local/back+content/x.zfs");
         comprueba(a.error.empty(), "«send <nombre>»: un destino sin barra se acepta");
         igual(a.uno("destino"), "oses", "«send <nombre>»: el nombre es el destino");
-        igual(a.opciones.at("from"), "zfsm://local/back#content/x.zfs", "«send --from»: el origen");
+        igual(a.opciones.at("from"), "zfsm://local/back+content/x.zfs", "«send --from»: el origen");
         const auto r = analizaLinea("rsync copia --on @ayer");
         igual(r.uno("destino"), "copia", "«rsync <nombre>»: también");
         const auto d = analizaLinea("diff stop");
@@ -555,10 +555,10 @@ int main(int argc, char** argv) {
         for (const zfsmgr::cli::Parametro& par : o.params) {
             const std::string forma = par.forma.es;
             for (const std::string& trozo : zfsmgr::base::split(forma, " ", true)) {
-                if (trozo.size() < 2 || (trozo[0] != '-' && trozo[0] != '#')) {
+                if (trozo.size() < 2 || (trozo[0] != '-' && trozo[0] != '+')) {
                     continue;
                 }
-                // «#content[/ruta]» se ilustra con «#content» o con «#content/loquesea»:
+                // «+content[/ruta]» se ilustra con «+content» o con «+content/loquesea»:
                 // la parte entre corchetes es opcional y no tiene por qué salir literal.
                 std::string nucleo = trozo.substr(0, trozo.find('['));
                 if (nucleo == "--on" || nucleo == "--from") {

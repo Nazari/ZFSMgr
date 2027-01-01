@@ -1,5 +1,5 @@
 // Scheduled snapshots (GSA): the scheduler thread, its persistent state and levelling as a
-// daemon job. Also loose paths (`#path`), read-only temporary mounts and the daemon's peers.
+// daemon job. Also loose paths (`+path`), read-only temporary mounts and the daemon's peers.
 
 #include "agent_internal.h"
 
@@ -180,7 +180,7 @@ bool rutaDentroDeUnMountpoint(const std::string& ruta) {
     // —una ruta que allí no existe— y el montaje real es «Z:/sa/». Comprobado contra OldLau.
     // O sea que `--dump-dir-list` y `--dump-file` estaban muertos en Windows: contestaban
     // «la ruta no está dentro de ningún punto de montaje» a cualquier ruta, incluida la
-    // buena. Afectaba al `ls #content` del intérprete.
+    // buena. Afectaba al `ls +content` del intérprete.
     //
     // La propiedad se conserva de reserva: si `zfs mount` no contesta —o el dataset no
     // aparece en su lista— es mejor eso que nada.
@@ -271,7 +271,7 @@ ExecResult listaDirectorio(const std::string& ruta) {
     return r;
 }
 
-// --- Rutas sueltas: `zfsm://maq#path/...`.
+// --- Rutas sueltas: `zfsm://maq+path/...`.
 //
 // Lo que NO es contenido de un dataset: cualquier directorio de la máquina. A diferencia de
 // `--dump-dir-list`, que se queda dentro de los montajes de ZFS, estos dos verbos aceptan

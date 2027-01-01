@@ -84,7 +84,7 @@ tipada es peor que fallar.
 
 Las dos excepciones, y las dos son del dominio, no del diseño:
 
-- **`ls #content`** lista con `ls -lA`. El agente no tiene verbo para leer un directorio.
+- **`ls +content`** lista con `ls -lA`. El agente no tiene verbo para leer un directorio.
 - **`fromdir`** es una tubería `tar` entre dos máquinas. El verbo del agente lee el tar por
   la entrada estándar y **el canal RPC no tiene stdin**, cosa que el propio daemon deja
   dicha en su código.
@@ -108,7 +108,7 @@ printf 'cd fc16/work\nsnapshot @nocturna -r\n' | zfsmgr-cli --password-fd 3 -y 3
 
 Contra el daemon real de la máquina, y sobre un **pool de pruebas montado en un fichero**
 —creado y destruido para la ocasión, sin tocar nada existente—: navegación completa,
-listados en los tres formatos, `#content` y `#properties`, `get`/`set`, `create`
+listados en los tres formatos, `+content` y `+properties`, `get`/`set`, `create`
 —de dataset, de pool y de instantánea—, `clone`, `destroy`, `rollback`, `breakdown`, `assemble`, `todir` y `fromdir`.
 
 Se condujo por un pseudoterminal, porque el material TLS del daemon local vive en

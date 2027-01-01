@@ -44,11 +44,15 @@ std::string labelOf(Failure f) {
         case Failure::NoConnection:
             return i18n::tr("t_cmd_copyspec_falta_decir_maquina", "falta decir de qué máquina");
         case Failure::BadSection:
-            return i18n::tr("t_cmd_copyspec_esa_seccion_nombra_ficheros", "esa sección no nombra ficheros: use «#content/…» dentro de un dataset o "
-                   "«#path/…» para una ruta suelta");
+            return i18n::tr(
+                "t_cmd_copyspec_esa_seccion_nombra_ficheros",
+                "esa sección no nombra ficheros: use «+content/…» dentro de un dataset o "
+                "«+path/…» para una ruta suelta");
         case Failure::PathOnDataset:
-            return i18n::tr("t_cmd_copyspec_path_cuelga_maquina_dataset", "«#path» cuelga de una máquina, no de un dataset: dentro de un dataset la "
-                   "subruta se nombra con «#content/…»");
+            return i18n::tr(
+                "t_cmd_copyspec_path_cuelga_maquina_dataset",
+                "«+path» cuelga de una máquina, no de un dataset: dentro de un dataset la "
+                "subruta se nombra con «+content/…»");
         case Failure::NotAbsolute:
             return i18n::tr("t_cmd_copyspec_ruta_suelta_tiene_ser", "una ruta suelta tiene que ser absoluta, empezando por «/»");
         case Failure::EscapesTree:
@@ -85,8 +89,8 @@ LoosePath loosePathOf(const ZfsmUrl& url) {
             tramos.push_back(t);
         }
     }
-    // La barra inicial se repone: en la URL no se escribe dos veces —`#path/var/tmp` y no
-    // `#path//var/tmp`— pero la ruta es absoluta. En Windows la raíz es la unidad.
+    // La barra inicial se repone: en la URL no se escribe dos veces —`+path/var/tmp` y no
+    // `+path//var/tmp`— pero la ruta es absoluta. En Windows la raíz es la unidad.
     if (!tramos.empty() && isDriveSegment(tramos.front())) {
         std::string unidad = tramos.front();
         unidad[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(unidad[0])));

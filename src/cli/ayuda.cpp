@@ -254,21 +254,21 @@ const std::map<std::string, std::vector<Ejemplo>> kEjemplos = {
        {"t_ej_ls_1", "lo que cuelga de aquí"}},
       {"ls tank/datos",
        {"t_ej_ls_2", "otro sitio, sin moverse"}},
-      {"ls #content",
+      {"ls +content",
        {"t_ej_ls_3", "los ficheros de dentro"}},
-      {"ls #content/fotos/2024",
+      {"ls +content/fotos/2024",
        {"t_ej_ls_4", "solo ese subárbol"}},
-      {"ls zfsm://server#path/var/log",
+      {"ls zfsm://server+path/var/log",
        {"t_ej_ls_path", "una ruta cualquiera de la máquina, fuera de ZFS"}},
-      {"ls #properties",
+      {"ls +properties",
        {"t_ej_ls_5", "todas las propiedades"}},
-      {"ls #properties/compression",
+      {"ls +properties/compression",
        {"t_ej_ls_6", "una sola propiedad"}},
-      {"ls #permissions",
+      {"ls +permissions",
        {"t_ej_ls_7", "los permisos delegados"}},
       {"ls --on zfsm://nas/tank",
        {"t_ej_ls_8", "el listado de otra máquina"}},
-      {"ls zfsm://casa/tank#properties --pool",
+      {"ls zfsm://casa/tank+properties --pool",
        {"t_ej_ls_pool", "las propiedades del pool: ashift, autotrim, health…"}},
       {"ls -r --format json",
        {"t_ej_ls_r", "el árbol entero de una vez, para un programa"}},
@@ -327,9 +327,9 @@ const std::map<std::string, std::vector<Ejemplo>> kEjemplos = {
        {"t_ej_destroy_4", "y además los clones que dependan de ellos"}},
       {"destroy tank/pruebas -f",
        {"t_ej_destroy_5", "aunque esté montado"}},
-      {"destroy #content/viejo.log",
+      {"destroy +content/viejo.log",
        {"t_ej_destroy_6", "un fichero del dataset donde estás"}},
-      {"destroy -r tank/pruebas#content/tmp",
+      {"destroy -r tank/pruebas+content/tmp",
        {"t_ej_destroy_7", "un directorio del dataset, con todo lo que tenga dentro"}},
      }},
     {"devices",
@@ -709,24 +709,24 @@ const std::map<std::string, std::vector<Ejemplo>> kEjemplos = {
        {"t_ej_rsync_4", "el destino acaba idéntico, y eso INCLUYE borrar"}},
       {"rsync zfsm://casa/tank/copia --wait",
        {"t_ej_rsync_5", "espera aquí en vez de devolver el trabajo"}},
-      {"rsync zfsm://casa/tank/copia --on zfsm://casa/tank/datos#content/fotos",
+      {"rsync zfsm://casa/tank/copia --on zfsm://casa/tank/datos+content/fotos",
        {"t_ej_rsync_6", "solo ese subárbol del origen"}},
-      {"rsync zfsm://nas#path/srv/espejo --on zfsm://casa#path/var/www",
+      {"rsync zfsm://nas+path/srv/espejo --on zfsm://casa+path/var/www",
        {"t_ej_rsync_7", "entre rutas sueltas de dos máquinas, fuera de ZFS"}},
-      {"rsync zfsm://casa/tank/copia --on zfsm://casa/tank/datos#content/{fotos,docs}",
+      {"rsync zfsm://casa/tank/copia --on zfsm://casa/tank/datos+content/{fotos,docs}",
        {"t_ej_rsync_7", "dos subárboles al mismo destino"}},
      }},
     {"cp",
      {
-      {"cp /home/yo/fotos zfsm://server#path/respaldo",
+      {"cp /home/yo/fotos zfsm://server+path/respaldo",
        {"t_ej_cp_1", "una ruta de aquí a una ruta de otra máquina"}},
-      {"cp zfsm://server/p/ds#content/fotos zfsm://laptop/t/copia",
+      {"cp zfsm://server/p/ds+content/fotos zfsm://laptop/t/copia",
        {"t_ej_cp_2", "un subárbol de un dataset a otro dataset"}},
-      {"cp /etc/hosts zfsm://server#path/tmp --as hosts.server",
+      {"cp /etc/hosts zfsm://server+path/tmp --as hosts.server",
        {"t_ej_cp_3", "un fichero suelto, aterrizando con otro nombre"}},
       {"cp /home/yo/fotos /var/tmp/copia --check",
        {"t_ej_cp_4", "enseña qué haría, sin tocar nada"}},
-      {"cp /home/yo/fotos zfsm://server#path/respaldo --wait",
+      {"cp /home/yo/fotos zfsm://server+path/respaldo --wait",
        {"t_ej_cp_5", "espera aquí en vez de devolver el trabajo"}},
      }},
     {"breakdown",
@@ -795,13 +795,13 @@ const std::map<std::string, std::vector<Ejemplo>> kEjemplos = {
        {"t_ej_send_7", "continúa una recepción que se cortó"}},
       {"send zfsm://nas/tank/copia --discard-partial",
        {"t_ej_send_8", "la descarta y vuelve a empezar"}},
-      {"send zfsm://nas#path/copias/tank-ayer.zfs",
+      {"send zfsm://nas+path/copias/tank-ayer.zfs",
        {"t_ej_send_9", "vuelca el flujo en un fichero de otra máquina"}},
-      {"send zfsm://casa/tank/restaurado --from zfsm://nas#path/copias/tank-ayer.zfs",
+      {"send zfsm://casa/tank/restaurado --from zfsm://nas+path/copias/tank-ayer.zfs",
        {"t_ej_send_10", "lo recibe de ese fichero, como si fuera el snapshot"}},
-      {"send zfsm://nas#path/copias/tank-ayer.zfs.zst --comp zstd",
+      {"send zfsm://nas+path/copias/tank-ayer.zfs.zst --comp zstd",
        {"t_ej_send_11", "el fichero, comprimido con zstd"}},
-      {"send zfsm://nas#path/copias/tank-ayer.zfs.gz --comp gzip:9",
+      {"send zfsm://nas+path/copias/tank-ayer.zfs.gz --comp gzip:9",
        {"t_ej_send_12", "con gzip, al máximo"}},
      }},
     {"jobs",
@@ -981,7 +981,7 @@ const std::vector<Orden> kOrdenes = {
       "CONEXIÓN, la ruta es absoluta; y si es el POOL en el que ya estás, es el nombre ZFS "
       "completo."},
       {"t_se_comprue_d745a0", "Se comprueba que el destino EXISTA, como el cd de cualquier intérprete."},
-      {"t_cd_ficheros", "Dentro de `#content/…` o de `#path/…` lo relativo son directorios, como en una "
+      {"t_cd_ficheros", "Dentro de `+content/…` o de `+path/…` lo relativo son directorios, como en una "
       "shell: `cd sub` baja y `cd ..` sube uno; desde la raíz de la sección, `cd ..` vuelve al "
       "dataset o a la máquina. Tiene que ser un directorio que exista."}},
      Objetivo::Cualquiera,
@@ -990,12 +990,12 @@ const std::vector<Orden> kOrdenes = {
     {"ls", {"t_navegaci_n_60cb06", "Navegación"}, {"t_destino_132a32", "[destino]"},
      {"t_lista_lo_q_661d7f", "Lista lo que hay. En la raíz las conexiones, en una conexión los pools, en un dataset "
      "sus hijos y snapshots."},
-     {{{"t_content_ru_7a5f3d", "#content[/ruta]"}, {"t_los_ficher_2b8359", "Los ficheros de dentro."}},
-      {{"t_path_ruta", "#path[/ruta]"},
+     {{{"t_content_ru_7a5f3d", "+content[/ruta]"}, {"t_los_ficher_2b8359", "Los ficheros de dentro."}},
+      {{"t_path_ruta", "+path[/ruta]"},
        {"t_path_ruta_q", "En una máquina: cualquier ruta suya, dentro o fuera de ZFS."}},
-      {{"t_properties_5ce56d", "#properties[/prop]"}, {"t_las_propie_137429", "Las propiedades."}},
-      {{"t_permission_226be2", "#permissions"}, {"t_los_permis_7d7f8b", "Los permisos delegados."}},
-      {{"t_ls_pool", "--pool"}, {"t_ls_pool_q", "Con #properties en un pool: las propiedades del POOL (las de `zpool get`), no las de su dataset raíz."}},
+      {{"t_properties_5ce56d", "+properties[/prop]"}, {"t_las_propie_137429", "Las propiedades."}},
+      {{"t_permission_226be2", "+permissions"}, {"t_los_permis_7d7f8b", "Los permisos delegados."}},
+      {{"t_ls_pool", "--pool"}, {"t_ls_pool_q", "Con +properties en un pool: las propiedades del POOL (las de `zpool get`), no las de su dataset raíz."}},
       {{"t_r_90cdb7", "-r"}, {"t_ls_r_q", "En un dataset: TODO lo que cuelga de él, él incluido, con el nombre completo; en json también el guid, la creación y el cifrado."}}},
      {{"t_ls_ram_ddt", "RAM DDT es la memoria que ZFS dedica AHORA MISMO a la tabla de "
       "deduplicación de ese pool, y se lee junto a DEDUP: un pool con DEDUP «1.00» y una RAM "
@@ -1011,7 +1011,7 @@ const std::vector<Orden> kOrdenes = {
       "letra de unidad y los descendientes heredan la del POOL. Se traduce solo."}},
      Objetivo::Cualquiera,
      {}},
-    {"info", {"t_navegaci_n_60cb06", "Navegación"}, {"t_destino_132a32", "[destino]"}, {"t_info_res3", "El detalle de lo que se nombre: una conexión (con su daemon), un pool —también uno sin importar, con sus dispositivos—, un dataset, un snapshot o un fichero (`#content`, `#path`) y el dataset al que pertenece."}, {}, {},
+    {"info", {"t_navegaci_n_60cb06", "Navegación"}, {"t_destino_132a32", "[destino]"}, {"t_info_res3", "El detalle de lo que se nombre: una conexión (con su daemon), un pool —también uno sin importar, con sus dispositivos—, un dataset, un snapshot o un fichero (`+content`, `+path`) y el dataset al que pertenece."}, {}, {},
      Objetivo::Cualquiera, {}},
 
     // --- Conexiones
@@ -1069,7 +1069,7 @@ const std::vector<Orden> kOrdenes = {
       {{"t_f_0abbcb", "-f"}, {"t_fuerza_aun_e2d851", "Fuerza aunque esté en uso."}}},
      {{"t_destroy_que_borra", "En una CONEXIÓN la quita de la configuración y no toca nada en la máquina. En un "
       "POOL es `zpool destroy` — `zfs destroy` sobre el dataset raíz de un pool no "
-      "funciona—. En un dataset o snapshot, `zfs destroy`. En `#content/<ruta>` borra ESE "
+      "funciona—. En un dataset o snapshot, `zfs destroy`. En `+content/<ruta>` borra ESE "
       "fichero, o con -r ese directorio; nunca la raíz del dataset, nada bajo .zfs ni de un "
       "snapshot, y no entra en un dataset hijo montado dentro."}},
      // Lo mismo que `create`: en una conexión la quita, en la raíz de un pool destruye el
@@ -1238,7 +1238,7 @@ const std::vector<Orden> kOrdenes = {
        "puesto, «--off»; para quitarla del todo, «--clear»."},
       {"t_sch_det2", "La programación no es un fichero de este programa: son PROPIEDADES del dataset "
        "—`org.zfsmgr:schedule-*`—, así que sobrevive a reinstalar el cliente y viaja con el pool "
-       "si se exporta. Se pueden ver con «ls #properties»."},
+       "si se exporta. Se pueden ver con «ls +properties»."},
       {"t_sch_det3", "Quien hace los snapshots es el daemon de esa máquina (zfsmgr-agent), que repasa "
        "las programaciones cada cinco minutos, no este programa: si no está instalado "
        "(«install-daemon»), la programación queda escrita y no pasa nada. Para nivelar, ese "
@@ -1439,8 +1439,8 @@ const std::vector<Orden> kOrdenes = {
        {"t_cp_wait_q", "Espera aquí a que termine, en vez de devolver el trabajo."}}},
      {{"t_cp_det1", "Los dos extremos se nombran igual, y admiten cuatro formas:\n"
        "  zfsm://maq/pool/ds                un dataset entero\n"
-       "  zfsm://maq/pool/ds#content/sub    un subárbol suyo\n"
-       "  zfsm://maq#path/var/tmp/x         una ruta suelta de esa máquina\n"
+       "  zfsm://maq/pool/ds+content/sub    un subárbol suyo\n"
+       "  zfsm://maq+path/var/tmp/x         una ruta suelta de esa máquina\n"
        "  /var/tmp/x                        atajo de la máquina de aquí"},
       {"t_cp_det2b", "Como el `cp` de toda la vida: si el destino es un directorio, se copia DENTRO con su nombre (`cp A B` deja `B/A`; `--as` le pone otro). Si no existe, el destino ES la copia: un fichero se copia con ese nombre y un directorio crea ese directorio con su contenido. Si es un fichero, otro fichero lo sobrescribe."},
       {"t_cp_det3", "NUNCA borra. Para que el destino acabe idéntico al origen, borrado "
@@ -1466,11 +1466,11 @@ const std::vector<Orden> kOrdenes = {
       "`--delete` el destino acaba idéntico al origen, y eso INCLUYE borrar."},
       {"t_rsync_det3", "Vale entre máquinas distintas: el árbol va de agente a agente, sin `tar` ni "
       "shell de por medio."},
-      {"t_rsync_det4", "`#content/<subruta>` acota el origen a ese subárbol, y `#content/{a,b}` copia "
+      {"t_rsync_det4", "`+content/<subruta>` acota el origen a ese subárbol, y `+content/{a,b}` copia "
       "varios de una vez. Con varios orígenes se rechaza `--delete`: cada uno borraría lo que acaba "
       "de dejar el anterior."},
       {"t_rsync_det5", "Cualquiera de los dos extremos puede ser una ruta suelta de la máquina, "
-      "`zfsm://maq#path/var/datos`, fuera de cualquier dataset. Como destino tiene que existir y "
+      "`zfsm://maq+path/var/datos`, fuera de cualquier dataset. Como destino tiene que existir y "
       "ser un directorio."},
       {"t_rsync_det6", "No usa el `rsync` del sistema: es la copia propia del agente, dentro de una "
       "máquina y entre máquinas. Conserva dueño (por nombre), modo, fechas al nanosegundo, enlaces "
@@ -1563,7 +1563,7 @@ const std::vector<Orden> kOrdenes = {
       {"t_va_como_tr_731e1f", "Va como TRABAJO del daemon, que es lo que permite mandar terabytes y cerrar la "
       "sesión. Se sigue con «job <id>» en la máquina de ORIGEN."},
       {"t_send_ficheros", "Cualquiera de las dos puntas puede ser un FICHERO con el flujo dentro "
-       "(«#path/…» o «#content/…»): de destino se vuelca en él, y con «--from» se recibe de él "
+       "(«+path/…» o «+content/…»): de destino se vuelca en él, y con «--from» se recibe de él "
        "como si fuera el snapshot. El fichero se escribe con otro nombre y solo toma el suyo "
        "cuando el flujo llegó entero, y solo lo puede leer root. Uno que ya existe se sustituye "
        "previa confirmación; el directorio tiene que existir."},
@@ -1872,7 +1872,7 @@ void imprimeAyuda(int ancho) {
                     "«help patrones» explica los comodines: ls tank/*, destroy tank@auto-*…"));
     std::fprintf(stderr, "%s\n",
                  TC("t_ayuda_indice_urls",
-                    "«help urls» explica cómo se nombra cada cosa, ficheros incluidos (#content, #path)."));
+                    "«help urls» explica cómo se nombra cada cosa, ficheros incluidos (+content, +path)."));
 }
 
 
@@ -1889,12 +1889,12 @@ bool imprimeAyudaDe(const std::string& nombre, int ancho) {
                         "  zfsm://maq                       una máquina\n"
                         "  zfsm://maq/tank/datos            un pool o un dataset\n"
                         "  zfsm://maq/tank/datos@ayer       un snapshot\n"
-                        "  zfsm://maq/tank/datos#content/a  un fichero o directorio DEL dataset\n"
-                        "  zfsm://maq#path/var/log          cualquier ruta de la máquina\n"
-                        "  zfsm://w11#path/C:/Users         en Windows, la unidad va primero\n"
+                        "  zfsm://maq/tank/datos+content/a  un fichero o directorio DEL dataset\n"
+                        "  zfsm://maq+path/var/log          cualquier ruta de la máquina\n"
+                        "  zfsm://w11+path/C:/Users         en Windows, la unidad va primero\n"
                         "\n"
-                        "#path cuelga de la máquina, nunca de un dataset: dentro de un dataset es\n"
-                        "#content. Se entiende en TODAS las órdenes; lo que cambia es qué puede\n"
+                        "+path cuelga de la máquina, nunca de un dataset: dentro de un dataset es\n"
+                        "+content. Se entiende en TODAS las órdenes; lo que cambia es qué puede\n"
                         "hacer cada una con ella:\n"
                         "\n"
                         "  ls, cd, info, cp, rsync      la ruta es lo que manejan\n"
@@ -1905,15 +1905,15 @@ bool imprimeAyudaDe(const std::string& nombre, int ancho) {
                         "                               a qué equivale antes de actuar\n"
                         "\n"
                         "Estar DENTRO de un dataset no basta, y nunca se sube al que la contiene:\n"
-                        "  destroy zfsm://m#path/mnt/tank/datos/fotos\n"
+                        "  destroy zfsm://m+path/mnt/tank/datos/fotos\n"
                         "  → no es un dataset; está dentro de tank/datos:\n"
-                        "    zfsm://m/tank/datos#content/fotos\n"
-                        "Para borrar ESE fichero o directorio: «destroy [-r] …#content/fotos».\n"
+                        "    zfsm://m/tank/datos+content/fotos\n"
+                        "Para borrar ESE fichero o directorio: «destroy [-r] …+content/fotos».\n"
                         "\n"
-                        "Dentro de #content o #path, «cd sub» y «cd ..» se mueven por directorios,\n"
+                        "Dentro de +content o +path, «cd sub» y «cd ..» se mueven por directorios,\n"
                         "y el tabulador ofrece los nombres de cada uno.\n"
                         "\n"
-                        "Un dataset SIN MONTAR se puede mirar igual: #content lo monta en solo\n"
+                        "Un dataset SIN MONTAR se puede mirar igual: +content lo monta en solo\n"
                         "lectura en un temporal, sin cambiar su punto de montaje, y lo suelta al\n"
                         "salir de él. Para escribir no se monta nada: eso es «mount». No en Windows\n"
                         "ni en macOS, cuyo mount_zfs no respeta el solo lectura."));
@@ -1930,13 +1930,13 @@ bool imprimeAyudaDe(const std::string& nombre, int ancho) {
                         "  {a,b*}   alternativas, cada una con sus comodines; admite espacios\n"
                         "\n"
                         "Valen en cualquier tramo: conexión, pool, dataset, @snapshot y el\n"
-                        "detalle de #properties, #content y #path. Distinguen mayúsculas, como ZFS.\n"
+                        "detalle de +properties, +content y +path. Distinguen mayúsculas, como ZFS.\n"
                         "Un comodín literal se escribe codificado: %2A es un «*» de verdad.\n"
                         "\n"
                         "En «ls», el último tramo FILTRA lo que se lista:\n"
                         "  ls tank/user/M*                  los hijos de tank/user que empiezan por M\n"
                         "  ls tank/data@auto-2024-*         solo esos snapshots\n"
-                        "  ls tank#properties/{a*, b*}      las propiedades por a o por b\n"
+                        "  ls tank+properties/{a*, b*}      las propiedades por a o por b\n"
                         "  ls zfsm://{nas,server}/*         los pools de las dos máquinas\n"
                         "\n"
                         "En las lecturas —get, info, status, history…— cada destino que casa se\n"
@@ -1951,11 +1951,11 @@ bool imprimeAyudaDe(const std::string& nombre, int ancho) {
                         "\n"
                         "Copiar, como en la shell: el ORIGEN puede casar con varios y el destino\n"
                         "solo con uno.\n"
-                        "  cp tank#content/*.log server/tank       los .log, cada uno con su nombre\n"
+                        "  cp tank+content/*.log server/tank       los .log, cada uno con su nombre\n"
                         "  cp /var/log/*.log tank                  también desde una ruta local\n"
-                        "  rsync tank/copia --from tank#content/s* copia/s1, copia/s2…, como en rsync\n"
+                        "  rsync tank/copia --from tank+content/s* copia/s1, copia/s2…, como en rsync\n"
                         "Dos orígenes que llegarían con el mismo nombre se rechazan, y «*» no saca\n"
-                        "los ficheros ocultos. Sin comodines, «#content/{a,b}» en rsync vuelca el\n"
+                        "los ficheros ocultos. Sin comodines, «+content/{a,b}» en rsync vuelca el\n"
                         "contenido de cada uno en el destino, como siempre.\n"
                         "\n"
                         "«cd», «send» y «diff» aceptan un patrón si casa con uno solo. Las\n"

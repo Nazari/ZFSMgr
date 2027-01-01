@@ -117,9 +117,9 @@ bool resuelveCrudo(const Estado& e, const std::string& textoEntrada, ZfsmUrl& ou
         return true;
     }
 
-    // Un fragmento suelto (`#properties`) o una instantánea suelta (`@ayer`) se aplican al
+    // Un fragmento suelto (`+properties`) o una instantánea suelta (`@ayer`) se aplican al
     // sitio actual: es lo que uno escribe estando ya en el dataset.
-    if (texto.front() == '#' || texto.front() == '@') {
+    if (texto.front() == B::kSectionMark || texto.front() == '@') {
         const std::string base = textoDe(e.actual);
         if (e.actual.connection.empty()) {
             error = T("t_falta_estar_ds", "hace falta estar en un dataset");
@@ -131,8 +131,8 @@ bool resuelveCrudo(const Estado& e, const std::string& textoEntrada, ZfsmUrl& ou
         if (texto.front() == '@') {
             limpia.snapshot.clear();
         }
-        // Y la sección en la que se esté: `#properties` desde `ds#content/x` es
-        // `ds#properties`, no `ds#content/x#properties`, que no es una URL.
+        // Y la sección en la que se esté: `+properties` desde `ds+content/x` es
+        // `ds+properties`, no `ds+content/x+properties`, que no es una URL.
         limpia.section.clear();
         limpia.detail.clear();
         return B::parseZfsmUrl(B::formatZfsmUrl(limpia) + texto, out, error);
@@ -140,13 +140,13 @@ bool resuelveCrudo(const Estado& e, const std::string& textoEntrada, ZfsmUrl& ou
 
     // La SECCIÓN se aparta antes de trocear por «/».
     //
-    // `ls zfsm://local/fc16/user#content` funcionaba y `ls user#content` no: la ruta
-    // relativa se troceaba entera y «user#content» acababa siendo el nombre del dataset,
+    // `ls zfsm://local/fc16/user+content` funcionaba y `ls user+content` no: la ruta
+    // relativa se troceaba entera y «user+content» acababa siendo el nombre del dataset,
     // que viajaba tal cual hasta zfs y volvía con «bookmark delimiter '#' is not expected
     // here» — un error de ZFS sobre una sintaxis que es NUESTRA, en una orden idéntica a
     // otra que sí valía. La sección se pega al final, cuando la ruta ya está resuelta.
     std::string colaSeccion;
-    const std::size_t almohadilla = texto.find('#');
+    const std::size_t almohadilla = texto.find(B::kSectionMark);
     if (almohadilla != std::string::npos) {
         colaSeccion = texto.substr(almohadilla);
         texto = texto.substr(0, almohadilla);
@@ -271,9 +271,9 @@ bool resuelveCrudo(const Estado& e, const std::string& textoEntrada, ZfsmUrl& ou
         return aplica(ZfsmUrl{}, tramos, out, error);
     }
 
-    // DENTRO de una sección de ficheros —`#content/…` o `#path/…`— lo relativo son
+    // DENTRO de una sección de ficheros —`+content/…` o `+path/…`— lo relativo son
     // directorios, como en una shell: `cd sub` baja a `…/sub` y `cd ..` sube uno. Antes
-    // `cd ..` desde `ds#content/docs` se saltaba la sección y subía de DATASET, y `cd sub`
+    // `cd ..` desde `ds+content/docs` se saltaba la sección y subía de DATASET, y `cd sub`
     // buscaba un dataset hijo llamado «sub».
     //
     // Al salir por arriba (`..` en la raíz de la sección) se vuelve al dataset o a la
@@ -394,7 +394,7 @@ bool resuelveCrudo(const Estado& e, const std::string& textoEntrada, ZfsmUrl& ou
 }
 
 // Resolver, y lo que vale para TODAS las URL sea cual sea la forma en que se escribieron:
-// `#path` cuelga de una máquina, nunca de un dataset. Ahí la ruta es `#content`, y
+// `+path` cuelga de una máquina, nunca de un dataset. Ahí la ruta es `+content`, y
 // aceptarlo sería tener dos nombres para lo mismo —o, peor, uno que parece lo que no es—.
 bool resuelve(const Estado& e, const std::string& texto, ZfsmUrl& out, std::string& error) {
     if (!resuelveCrudo(e, texto, out, error)) {
@@ -411,8 +411,8 @@ bool resuelve(const Estado& e, const std::string& texto, ZfsmUrl& out, std::stri
     if (!sec.empty() && sec != B::zfsmSection::kContent && sec != B::zfsmSection::kPath
         && sec != B::zfsmSection::kProperties && sec != B::zfsmSection::kPermissions) {
         error = B::format(T("t_seccion_desconocida",
-                            "«#%1» no es una sección; las que hay: #content, #properties, "
-                            "#permissions y #path"),
+                            "«+%1» no es una sección; las que hay: +content, +properties, "
+                            "+permissions y +path"),
                           {out.section});
         return false;
     }
@@ -581,7 +581,7 @@ bool encaja(const ZfsmUrl& u, Objetivo pedido) {
             // La conexión y NADA MÁS. Antes bastaba con que la URL tuviera conexión, y con
             // eso `install-daemon local/sobra1` se daba por bueno tomando «sobra1» como si
             // fuera una máquina.
-            // Una ruta suelta de la máquina no es la máquina: `devices zfsm://m#path/x` es
+            // Una ruta suelta de la máquina no es la máquina: `devices zfsm://m+path/x` es
             // un error, no `devices` de m. Desde la POSICIÓN sí se sube (subeHasta).
             return nodoDe(u) == Nodo::Conexion
                    && B::toLowerAscii(u.section) != B::zfsmSection::kPath;
@@ -694,8 +694,8 @@ bool prepara(Estado& e, const LineaAnalizada& linea, Peticion& p) {
         }
     } else {
         p.objetivo = subeHasta(e.actual, orden->objetivo);
-        // Una orden de MÁQUINA cuya ruta viene como `zfsm://maq#path/…` —`labelclear
-        // zfsm://fc16#path/dev/sda9`—: la máquina es la de la URL, no la posición.
+        // Una orden de MÁQUINA cuya ruta viene como `zfsm://maq+path/…` —`labelclear
+        // zfsm://fc16+path/dev/sda9`—: la máquina es la de la URL, no la posición.
         if (orden->objetivo == Objetivo::Conexion) {
             for (const Ranura& r : orden->ranuras) {
                 if (r.tipo != Ranura::Tipo::Ruta || p.lista(r.nombre).empty()) {
@@ -782,20 +782,20 @@ bool prepara(Estado& e, const LineaAnalizada& linea, Peticion& p) {
         }
     }
 
-    // Un FICHERO —`#path/…` o `#content/…`— donde la orden quiere algo de ZFS: solo si es
+    // Un FICHERO —`+path/…` o `+content/…`— donde la orden quiere algo de ZFS: solo si es
     // exactamente el punto de montaje (ver equivaleADataset). `destroy` y `create` declaran
     // «cualquiera» porque también actúan sobre pools y conexiones, pero tampoco pueden
     // tomar un subdirectorio por su dataset. `rsync` maneja sus extremos él mismo.
     //
-    // Desde la POSICIÓN dentro de `#content` se sigue actuando sobre el dataset, como
-    // siempre: estando en `ds#content/docs`, `snapshot` es del dataset en el que se está.
+    // Desde la POSICIÓN dentro de `+content` se sigue actuando sobre el dataset, como
+    // siempre: estando en `ds+content/docs`, `snapshot` es del dataset en el que se está.
     // En `send`, un fichero escrito como origen puede ser un flujo ya volcado: lo decide
     // cmdSend, que es quien sabe mirar si es un fichero o el directorio de una instantánea.
     if (std::string(orden->nombre) == "send" && !explicito.empty()
         && esSeccionDeFicheros(p.objetivo)) {
         return true;
     }
-    // `destroy` of a path WRITTEN inside `#content` deletes that file or directory: cmdDestroy.
+    // `destroy` of a path WRITTEN inside `+content` deletes that file or directory: cmdDestroy.
     if (std::string(orden->nombre) == "destroy" && !explicito.empty()
         && B::toLowerAscii(p.objetivo.section) == B::zfsmSection::kContent
         && !p.objetivo.detail.empty()) {

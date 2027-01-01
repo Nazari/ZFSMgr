@@ -11,14 +11,14 @@ objeto, con los mismos nombres que se ven en el árbol.
 
 ```
 zfsm://unibody                                    la conexión
-zfsm://unibody#daemon                             su pestaña Daemon
+zfsm://unibody+daemon                             su pestaña Daemon
 zfsm://unibody/sback                              el pool, que TAMBIÉN es un dataset
 zfsm://unibody/sback@antes                        su snapshot
 zfsm://unibody/sback/user                         un dataset
 zfsm://unibody/sback/user@ayer                    un snapshot
-zfsm://unibody/sback/user#properties/compression  una propiedad
-zfsm://unibody/sback/user#permissions             sus permisos
-zfsm://unibody/sback/user#content/docs/a.pdf      un fichero dentro
+zfsm://unibody/sback/user+properties/compression  una propiedad
+zfsm://unibody/sback/user+permissions             sus permisos
+zfsm://unibody/sback/user+content/docs/a.pdf      un fichero dentro
 ```
 
 ## Por qué así
@@ -99,7 +99,7 @@ devuelve la forma **canónica**, que es la que hay que guardar o comparar — no
 en el CLI para verlo:
 
 ```
-zfsmgr-cli url parse "zfsm://unibody/sback/user@ayer#content/docs/a.pdf"
+zfsmgr-cli url parse "zfsm://unibody/sback/user@ayer+content/docs/a.pdf"
 ```
 
 Su salida es campo/valor con nombres estables en inglés. `text` y `tsv` son aquí la MISMA

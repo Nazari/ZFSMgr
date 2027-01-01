@@ -78,10 +78,10 @@ Creating one is `create` from its parent, with its properties if needed:
 ```
 cd linux1/tank/data/srvs
 create Mail compression=zstd atime=off
-ls #properties
+ls +properties
 ```
 
-`atime=off` on what is read a lot (mail, media) stops reads from counting as writes: it matters for snapshots, because a dataset that has only been read has not changed. To look inside without leaving the CLI: `ls #content` lists the dataset's files, and `cd #content/2023` enters a directory.
+`atime=off` on what is read a lot (mail, media) stops reads from counting as writes: it matters for snapshots, because a dataset that has only been read has not changed. To look inside without leaving the CLI: `ls +content` lists the dataset's files, and `cd +content/2023` enters a directory.
 
 ## 3. ROMs: one dataset per console (breakdown)
 
@@ -202,9 +202,9 @@ Three scenes, from the most frequent to the worst.
 
 ```
 cd linux1/tank/data/srvs/Mail@GSA-daily-20261014-000418
-ls #content
-cd #content/<mailbox-folder>
-cp zfsm://linux1/tank/data/srvs/Mail@GSA-daily-20261014-000418#content/<mailbox-folder> zfsm://linux1/tank/data/srvs/Mail#content/recovered
+ls +content
+cd +content/<mailbox-folder>
+cp zfsm://linux1/tank/data/srvs/Mail@GSA-daily-20261014-000418+content/<mailbox-folder> zfsm://linux1/tank/data/srvs/Mail+content/recovered
 ```
 
 `cp` is a daemon job and keeps owners, permissions, timestamps and extended attributes. With `--check` it shows what it would do, touching nothing.
@@ -256,7 +256,7 @@ The window runs the same CLI commands underneath, so what works in one works in 
 | Let a machine receive levelings | `peers --listen 0.0.0.0 --on zfsm://linux2` | — |
 | Give linux1 the credentials of the others | `peers --push --on zfsm://linux1` | Connections → Hand over the credentials of the other machines… |
 | Create a dataset | `create Mail compression=zstd atime=off` | Create dataset |
-| See the files of a dataset or a snapshot | `ls #content` | Content node in the tree |
+| See the files of a dataset or a snapshot | `ls +content` | Content node in the tree |
 | Directory → dataset | `breakdown gba gba snes snes` | Breakdown |
 | Child datasets → directories | `assemble "A. A. Milne"` | Assemble |
 | Schedule snapshots and a copy to linux2 | `schedule --daily 7 --to zfsm://linux2/backup/data/git --level` | Schedules tab |
@@ -264,7 +264,7 @@ The window runs the same CLI commands underneath, so what works in one works in 
 | Run a dataset's pass now | `schedule run --wait` | Schedules → Run now |
 | See and stop jobs | `jobs -a`, `job cancel <id>` | Jobs box |
 | Daemon log | `log --on zfsm://linux1` | Connections → Daemon log |
-| Recover files from a snapshot | `cp …@snap#content/x …#content/recovered` | — |
+| Recover files from a snapshot | `cp …@snap+content/x …+content/recovered` | — |
 | A copy of a snapshot to inspect | `clone tank/data/srvs/Archive-yesterday` | Clone |
 | Go back to a snapshot | `rollback` | Rollback |
 | Send a dataset to another machine | `send zfsm://linux1/tank/data/srvs -R` | Send here from…, with descendants (-R) |

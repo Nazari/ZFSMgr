@@ -141,7 +141,7 @@ struct FiltroFilas {
     // Ficheros: como la shell, «*» no casa con los que empiezan por «.» salvo que el patrón
     // empiece también por «.».
     bool ocultos{false};
-    // Con VARIOS destinos (`ls ds#content/*/x*`), una sección sin coincidencias no es un
+    // Con VARIOS destinos (`ls ds+content/*/x*`), una sección sin coincidencias no es un
     // error: se calla y lo apunta aquí. «nada coincide» se dice una vez, si no casa ninguna.
     bool enVarios{false};
     bool quedoVacio{false};
@@ -169,11 +169,11 @@ struct Estado {
     FiltroFilas filtro;
     // The network (network_sync.h): config writes seen up to the last publication.
     unsigned long long generacionVista = 0;
-    // Las rutas del origen de `rsync` cuando las ha expandido un patrón (`#content/*.log`).
+    // Las rutas del origen de `rsync` cuando las ha expandido un patrón (`+content/*.log`).
     // Vacío = las que diga la URL. Ver ejecutaConPatrones.
     std::vector<std::string> rsyncRelativas;
     // Y entonces cada una aterriza DENTRO del destino con su nombre, como
-    // `rsync -a src/s* dst/` deja dst/s1 y dst/s2. Sin patrón, `#content/{a,b}` vuelca el
+    // `rsync -a src/s* dst/` deja dst/s1 y dst/s2. Sin patrón, `+content/{a,b}` vuelca el
     // CONTENIDO de cada una en el destino, que es lo que ha hecho siempre.
     bool rsyncConNombre = false;
     // La versión de agente de cada conexión, recordada durante la sesión. Ver
@@ -351,7 +351,7 @@ void avisaSondaImportables(const std::string& sonda, bool huboPools);
 bool listaPools(Estado& e, const ZfsmUrl& destino);
 // `recursivo` (`ls -r`): the whole tree under it, itself included, with full names.
 bool listaDataset(Estado& e, const ZfsmUrl& destino, bool recursivo = false);
-// `delPool` (`ls <pool>#properties --pool`): the POOL's own properties, `zpool get all`.
+// `delPool` (`ls <pool>+properties --pool`): the POOL's own properties, `zpool get all`.
 bool listaPropiedades(Estado& e, const ZfsmUrl& destino, bool delPool = false);
 bool listaPermisos(Estado& e, const ZfsmUrl& destino);
 bool cmdPermisos(Estado& e, const LineaAnalizada& linea, bool conceder);
@@ -1110,7 +1110,7 @@ public:
             if (!resolver(prefijo, u)) {
                 return false;
             }
-            // `#content` o `#path`: la ruta sale de rutaDeFicheros y los nombres, del mismo
+            // `+content` o `+path`: la ruta sale de rutaDeFicheros y los nombres, del mismo
             // verbo para las dos.
             std::string base;
             std::string out;

@@ -296,19 +296,19 @@ bool cmdRsync(Estado& e, const LineaAnalizada& linea) {
         std::fputs(TC("t_uso_rsync", "uso: rsync <destino> [--delete] [--check]\n"), stderr);
         return false;
     }
-    // **`#content` restringe el subárbol, y `{a,b}` nombra varios.**
+    // **`+content` restringe el subárbol, y `{a,b}` nombra varios.**
     //
     // `rsync` trabaja sobre FICHEROS, no sobre datasets: el dataset solo dice dónde empieza
     // el árbol. Por eso la sección que admite es `content` —la que nombra ese árbol— y lo
     // que va detrás acota la parte que se sincroniza:
     //
-    //     zfsm://c/pool/ds#content/sub          solo «sub»
-    //     zfsm://c/pool/ds#content/{a,b,dir}    esos tres, al mismo destino
+    //     zfsm://c/pool/ds+content/sub          solo «sub»
+    //     zfsm://c/pool/ds+content/{a,b,dir}    esos tres, al mismo destino
     //
     // Las otras secciones no nombran ficheros y se rechazan en vez de ignorarse, que es lo
-    // que se hacía: una URL con `#properties` sincronizaba el dataset entero sin decir nada.
+    // que se hacía: una URL con `+properties` sincronizaba el dataset entero sin decir nada.
     //
-    // Y `#path`: una ruta suelta de la máquina, en cualquiera de los dos extremos.
+    // Y `+path`: una ruta suelta de la máquina, en cualquiera de los dos extremos.
     const auto seccionValida = [](const ZfsmUrl& u, const char* cual) {
         if (u.section.empty() || esSeccionDeFicheros(u)) {
             return true;
@@ -329,7 +329,7 @@ bool cmdRsync(Estado& e, const LineaAnalizada& linea) {
         }
         std::fprintf(
             stderr,
-            TC("t_rsync_extremo", "rsync necesita un dataset o una ruta «#path/…» (ahora: %s)\n"),
+            TC("t_rsync_extremo", "rsync necesita un dataset o una ruta «+path/…» (ahora: %s)\n"),
             textoDe(u).c_str());
         return false;
     };
@@ -356,7 +356,7 @@ bool cmdRsync(Estado& e, const LineaAnalizada& linea) {
         return false;
     }
     // La BASE de cada extremo y la ruta relativa a ella. En un dataset, su punto de montaje
-    // y lo que va tras `#content`; en una ruta suelta, la raíz de la máquina («/», o la
+    // y lo que va tras `+content`; en una ruta suelta, la raíz de la máquina («/», o la
     // unidad en Windows) y el resto de la ruta. Así las llaves y la comprobación de «..»
     // valen igual para las dos formas.
     const auto baseYRelativa = [&e](const ZfsmUrl& u, std::string& base, std::string& rel,
@@ -399,18 +399,18 @@ bool cmdRsync(Estado& e, const LineaAnalizada& linea) {
     const bool borra = pet.tiene("--delete");
     const bool simula = pet.tiene("--check");
 
-    // Los subárboles del origen. Con `#content/{a,b}` son varios; sin sección, uno solo que
+    // Los subárboles del origen. Con `+content/{a,b}` son varios; sin sección, uno solo que
     // es el árbol entero.
     // `detail` viene ya troceado por «/»; se rejunta para volver a tener la ruta relativa
     // tal y como se escribió, que es sobre la que actúan las llaves.
     const auto rutaDe = [&](const ZfsmUrl& u) {
         return &u == &origen ? relOrigen : relDestinoBase;
     };
-    // Si un patrón ya las ha expandido (`#content/*.log`), esas; todas a UN solo rsync,
+    // Si un patrón ya las ha expandido (`+content/*.log`), esas; todas a UN solo rsync,
     // como hace la shell, para que `--delete` las considere juntas.
     std::vector<std::string> relativas =
         !e.rsyncRelativas.empty() ? e.rsyncRelativas : AV::contentPaths(relOrigen);
-    // Las que vienen de un patrón sobre `#path` llevan la ruta entera desde la raíz; en
+    // Las que vienen de un patrón sobre `+path` llevan la ruta entera desde la raíz; en
     // Windows, con la unidad delante, que es la base y no parte de la ruta relativa.
     if (esRutaSuelta(origen) && !e.rsyncRelativas.empty()) {
         for (std::string& rel : relativas) {
@@ -440,7 +440,7 @@ bool cmdRsync(Estado& e, const LineaAnalizada& linea) {
         }
         std::fprintf(stderr,
                      TC("t_rsync_ruta_fuera",
-                        "«%s» sale del árbol del dataset (%s): las rutas de «#content» son "
+                        "«%s» sale del árbol del dataset (%s): las rutas de «+content» son "
                         "relativas y sin «..»\n"),
                      rel.c_str(), cual);
         return false;
@@ -626,7 +626,7 @@ bool infoDeObjeto(Estado& e, const ZfsmUrl& destino) {
     t.cabecerasTexto = {T("t_cab_campo", "CAMPO"), T("t_cab_valor", "VALOR")};
     t.campos = {"field", "value"};
     t.filas.push_back({"url", textoDe(destino)});
-    // Las propiedades que dicen QUÉ es y CÓMO está. Las demás siguen en `ls #properties`.
+    // Las propiedades que dicen QUÉ es y CÓMO está. Las demás siguen en `ls +properties`.
     const bool esSnapshot = !destino.snapshot.empty();
     const std::vector<std::string> claves =
         esSnapshot
@@ -725,7 +725,7 @@ bool cmdLabelclear(Estado& e, const LineaAnalizada& linea) {
         return false;
     }
     ZfsmUrl conexion = subeHasta(pet.objetivo, Objetivo::Conexion);
-    // `labelclear zfsm://fc16#path/dev/sda9`: la URL da la máquina y el dispositivo. Con
+    // `labelclear zfsm://fc16+path/dev/sda9`: la URL da la máquina y el dispositivo. Con
     // `--on` además, tienen que coincidir.
     std::string dispositivo;
     std::string maquina;

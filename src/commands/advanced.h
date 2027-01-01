@@ -147,7 +147,7 @@ std::vector<std::string> argvPrepareDir(const std::string& base, const std::stri
 // The path that verb answers with: one «DST=<absolute path>» line. Empty when it is absent.
 std::string preparedPath(const std::string& output);
 
-// --- Deleting a file or directory inside a dataset: `destroy ds#content/<rel>`.
+// --- Deleting a file or directory inside a dataset: `destroy ds+content/<rel>`.
 //
 // Why `rel` cannot be deleted, as an agent message code; empty if it can. `rel` is relative
 // to the dataset's mountpoint. Refused: the root itself (that is the dataset: `destroy` it),
@@ -185,7 +185,7 @@ bool canUseTreeTransfer(bool sourceHasDaemon, bool targetHasDaemon);
 
 // ── File subtrees ────────────────────────────────────────────────────────────
 
-// The paths a `#content/...` names, expanding the brace notation.
+// The paths a `+content/...` names, expanding the brace notation.
 //
 //     ""                 -> {""}            the whole tree
 //     "sub"              -> {"sub"}

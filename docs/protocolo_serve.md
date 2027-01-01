@@ -181,8 +181,8 @@ Un campo nuevo se puede añadir sin avisar. Quitar o renombrar uno es un cambio 
 | `ls -r zfsm://<conexión>/<pool>` | `{"entries":[{"name","type","used","encryption","mounted",…}]}`, todo el árbol |
 | `jobs [--history] zfsm://<conexión>` | `{"jobs":[{"id","state","type","description","bytes","started","finished","error",…}]}`; horas en ISO UTC |
 | `status zfsm://<conexión>/<pool>` | `{"pool","state","status","action","scan","errors","devices":[{"name","state","read","write","cksum","note","depth","leaf"}]}`: el texto de `zpool status`, leído; `depth` 0 es el pool o una sección (`logs`…) |
-| `ls <dataset>#properties` | `{"properties":[{"property","value","source"}]}` |
-| `ls <dataset>#content[/<ruta>]` | `{"entries":[{"name","type","size","modified",…}]}`; `type`: `file`, `directory`… |
+| `ls <dataset>+properties` | `{"properties":[{"property","value","source"}]}` |
+| `ls <dataset>+content[/<ruta>]` | `{"entries":[{"name","type","size","modified",…}]}`; `type`: `file`, `directory`… |
 | `breakdown --list --on <dataset>` | `{"directories":[{"dir","bytes","files"}]}` |
 | `install-daemon -a --check` | `{"items":[{"connection","daemon","action","cli","cli_action","code","cli_code"}]}`; `code`: `install`, `update`, `ok`, `latest` (ya tiene el que hay para instalar), `ahead`, `disconnected`; `cli_code`: `update`, `ok`, `skip`. `action` y `cli_action` son texto para una persona |
 | `peers zfsm://<conexión>` | `{"peers":[{"id","host","port","uid","role"}]}`; `role` es `pull`, `full` o `-` (daemon anterior a saberlo) |

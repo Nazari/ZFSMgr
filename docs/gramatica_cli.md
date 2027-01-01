@@ -54,7 +54,7 @@ La gramática tiene dos partes, y conviene no mezclarlas porque se implementan d
 ```lex
 %%
 [ \t]+                       /* separador, se descarta */
-"#"[A-Za-z][A-Za-z0-9_-]*    return SECCION;      /* #content, #properties */
+"#"[A-Za-z][A-Za-z0-9_-]*    return SECCION;      /* +content, +properties */
 "@"[^ \t/@#]+                return INSTANTANEA;  /* @ayer */
 "--"[a-z][a-z0-9-]*          return OPCION_LARGA; /* --delete, --on */
 "-"[A-Za-z]+                 return OPCION_CORTA; /* -r, -rf */
@@ -114,7 +114,7 @@ url         : ESQUEMA cuerpo
 
 cuerpo      : ruta sufijo_opt
             | INSTANTANEA sufijo_opt       /* @ayer: sobre el sitio actual */
-            | SECCION detalle_opt          /* #content: sobre el sitio actual */
+            | SECCION detalle_opt          /* +content: sobre el sitio actual */
             ;
 
 ruta        : '/' segmentos                /* absoluta: primer tramo = CONEXIÓN */
@@ -499,7 +499,7 @@ su dataset raíz, y los hijos de éste cuelgan directamente del pool.
 ## Patrones en las URL (2026-10-10)
 
 `*`, `?`, `[abc]`/`[a-z]`/`[!x]` y `{a,b*}` en cualquier tramo de una URL: conexión, pool,
-dataset, `@instantánea` y el detalle de `#properties` y `#content`. Ninguno cruza `/`, y
+dataset, `@instantánea` y el detalle de `+properties` y `+content`. Ninguno cruza `/`, y
 las llaves no pueden contenerla (`zfsm://{unib,freebsd}/*`, no `{unib/ppal,…}`).
 
 **Léxico.** Un grupo `{…}` es UNA pieza aunque lleve espacios —`{a*, b*}`, como se escribe
@@ -527,22 +527,22 @@ error, nunca se pasa el patrón tal cual a la orden.
 
 La regla del sistema operativo: **el origen puede casar con varios; el destino solo vale
 si casa con UNO**. Un tramo literal detrás de un comodín tiene que existir (`alfa/*/x.log`
-da solo las rutas donde hay un `x.log`), y `*` no saca los ficheros ocultos de `#content`
+da solo las rutas donde hay un `x.log`), y `*` no saca los ficheros ocultos de `+content`
 ni de una ruta local, como la shell.
 
 - **`cp`**: cada origen se copia por separado al mismo destino, con la lista a la vista y
   un resumen `N bien, M fallaron`. Se niega ANTES de copiar nada si dos orígenes llegarían
   con el mismo nombre (`d1/y.log` y `d2/y.log`) o si hay `--as` con varios. El origen puede
   ser una ruta local con comodines (`cp /var/log/*.log tank`).
-- **`rsync` con comodines en `#content`**: todas las rutas en UNA orden, y cada una
-  aterriza **con su nombre** —`rsync tank/copia --from tank#content/s*` deja `copia/s1`,
+- **`rsync` con comodines en `+content`**: todas las rutas en UNA orden, y cada una
+  aterriza **con su nombre** —`rsync tank/copia --from tank+content/s*` deja `copia/s1`,
   `copia/s2`—, igual que `rsync -a src/s* dst/`. Por eso ahí `--delete` sí vale: solo
   borra dentro de cada uno.
-- **`rsync` con llaves solas** (`#content/{a,b}`): lo de siempre, el CONTENIDO de cada uno
+- **`rsync` con llaves solas** (`+content/{a,b}`): lo de siempre, el CONTENIDO de cada uno
   volcado en el destino. Con `--delete` y varios se niega.
 - **`rsync` con patrón en el dataset de origen** (`--from tank/{a,b}`): un rsync por
   dataset al mismo destino; con `--delete` se niega, porque cada pasada borraría lo que
-  dejó la anterior. Patrón en el dataset Y en `#content` a la vez: se niega.
+  dejó la anterior. Patrón en el dataset Y en `+content` a la vez: se niega.
 
 **Un fichero suelto entre máquinas.** El árbol entre agentes solo sabía mandar
 directorios: `cp f.txt otra-maquina` fallaba con «no es un directorio» después de haber

@@ -625,7 +625,7 @@ void caso23() {
         }
         // Una ruta de OTRA maquina.
         {
-            const auto r = lee("zfsm://unib#path/var/tmp/x", "zfsm://unib#path/var/tmp/x");
+            const auto r = lee("zfsm://unib+path/var/tmp/x", "zfsm://unib+path/var/tmp/x");
             comprobar(r.ok(), "cp: una ruta de otra maquina vale");
             igual(r.end.connection, "unib", "cp: con su maquina");
             igual(r.end.absolute, "/var/tmp/x", "cp: y la barra inicial repuesta");
@@ -636,53 +636,52 @@ void caso23() {
             comprobar(r.ok() && r.end.kind == CS::EndKind::Dataset, "cp: un dataset vale");
             igual(r.end.zfsName, "p/ds", "cp: con su nombre ZFS");
             igual(r.end.relative, "", "cp: y sin subruta");
-            const auto s = lee("zfsm://unib/p/ds#content/fotos", "zfsm://unib/p/ds#content/fotos");
-            igual(s.end.relative, "fotos", "cp: «#content» acota");
+            const auto s = lee("zfsm://unib/p/ds+content/fotos", "zfsm://unib/p/ds+content/fotos");
+            igual(s.end.relative, "fotos", "cp: «+content» acota");
         }
         // Lo que se RECHAZA, en vez de interpretarse.
-        igual(CS::labelOf(lee("zfsm://unib/p/ds#path/x", "zfsm://unib/p/ds#path/x").failure),
-              CS::labelOf(CS::Failure::PathOnDataset),
-              "cp: «#path» no cuelga de un dataset");
-        igual(CS::labelOf(lee("zfsm://unib/p/ds#properties", "zfsm://unib/p/ds#properties").failure),
-              CS::labelOf(CS::Failure::BadSection),
-              "cp: una seccion que no nombra ficheros");
+        igual(CS::labelOf(lee("zfsm://unib/p/ds+path/x", "zfsm://unib/p/ds+path/x").failure),
+              CS::labelOf(CS::Failure::PathOnDataset), "cp: «+path» no cuelga de un dataset");
+        igual(
+            CS::labelOf(lee("zfsm://unib/p/ds+properties", "zfsm://unib/p/ds+properties").failure),
+            CS::labelOf(CS::Failure::BadSection), "cp: una seccion que no nombra ficheros");
         igual(CS::labelOf(lee("/var/../etc/shadow", nullptr).failure),
               CS::labelOf(CS::Failure::EscapesTree),
               "cp: un «..» en la ruta");
-        igual(CS::labelOf(lee("zfsm://unib/p/ds#content/a/../../x",
-                              "zfsm://unib/p/ds#content/a/../../x").failure),
-              CS::labelOf(CS::Failure::EscapesTree),
-              "cp: ni en la subruta de un dataset");
+        igual(CS::labelOf(
+                  lee("zfsm://unib/p/ds+content/a/../../x", "zfsm://unib/p/ds+content/a/../../x")
+                      .failure),
+              CS::labelOf(CS::Failure::EscapesTree), "cp: ni en la subruta de un dataset");
         igual(CS::labelOf(lee("", nullptr).failure), CS::labelOf(CS::Failure::Empty),
               "cp: el vacio se dice");
         // Un nombre que SE PARECE a «..» pero no lo es: prohibirlo seria prohibir nombres
         // validos por parecido.
         comprobar(lee("/var/tmp/..copia", nullptr).ok(), "cp: «..copia» es un nombre legitimo");
 
-        // --- `#path` para todas las ordenes: la ruta que nombra y la vuelta.
+        // --- `+path` para todas las ordenes: la ruta que nombra y la vuelta.
         {
-            const auto p = CS::loosePathOf(url("zfsm://unib#path/etc/hosts"));
+            const auto p = CS::loosePathOf(url("zfsm://unib+path/etc/hosts"));
             comprobar(p.ok(), "path: una ruta suelta vale");
             igual(p.absolute, "/etc/hosts", "path: con la barra inicial repuesta");
             igual(p.connection, "unib", "path: y su maquina");
-            igual(CS::loosePathOf(url("zfsm://unib#path")).absolute, "/",
+            igual(CS::loosePathOf(url("zfsm://unib+path")).absolute, "/",
                   "path: sin detalle es la raiz");
-            igual(CS::loosePathOf(url("zfsm://w11#path/C:/Users/x")).absolute, "C:/Users/x",
+            igual(CS::loosePathOf(url("zfsm://w11+path/C:/Users/x")).absolute, "C:/Users/x",
                   "path: en Windows el primer tramo es la unidad");
-            igual(CS::loosePathOf(url("zfsm://w11#path/c:")).absolute, "C:/",
+            igual(CS::loosePathOf(url("zfsm://w11+path/c:")).absolute, "C:/",
                   "path: la unidad sola es su raiz, en mayuscula");
-            igual(CS::labelOf(CS::loosePathOf(url("zfsm://unib/p/ds#path/x")).failure),
+            igual(CS::labelOf(CS::loosePathOf(url("zfsm://unib/p/ds+path/x")).failure),
                   CS::labelOf(CS::Failure::PathOnDataset), "path: no cuelga de un dataset");
-            igual(CS::labelOf(CS::loosePathOf(url("zfsm://unib#path/a/../etc")).failure),
+            igual(CS::labelOf(CS::loosePathOf(url("zfsm://unib+path/a/../etc")).failure),
                   CS::labelOf(CS::Failure::EscapesTree), "path: sin «..»");
             const auto u = CS::urlOfLoosePath("unib", "/etc/hosts");
-            igual(zfsmgr::base::formatZfsmUrl(u), "zfsm://unib#path/etc/hosts",
+            igual(zfsmgr::base::formatZfsmUrl(u), "zfsm://unib+path/etc/hosts",
                   "path: la vuelta da la misma URL");
             igual(zfsmgr::base::formatZfsmUrl(CS::urlOfLoosePath("w11", "C:\\Users\\x")),
-                  "zfsm://w11#path/C:/Users/x", "path: la vuelta de Windows");
-            igual(zfsmgr::base::formatZfsmUrl(CS::urlOfLoosePath("unib", "/")),
-                  "zfsm://unib#path", "path: la vuelta de la raiz");
-            igual(CS::labelOf(lee("zfsm://unib#path", "zfsm://unib#path").failure),
+                  "zfsm://w11+path/C:/Users/x", "path: la vuelta de Windows");
+            igual(zfsmgr::base::formatZfsmUrl(CS::urlOfLoosePath("unib", "/")), "zfsm://unib+path",
+                  "path: la vuelta de la raiz");
+            igual(CS::labelOf(lee("zfsm://unib+path", "zfsm://unib+path").failure),
                   CS::labelOf(CS::Failure::NotAbsolute), "cp: copiar «/» entero no");
         }
         comprobar(lee("/var/tmp/uno..dos", nullptr).ok(), "cp: y «uno..dos» tambien");
@@ -3046,22 +3045,36 @@ void caso44() {
         igual(u.zfsName(), "sback/user@ayer", "nombreZfs como lo escribe ZFS");
 
         // El fragmento es el arbol: seccion y despues la ruta dentro.
-        comprobar(U::parseZfsmUrl("zfsm://unibody/sback/user#properties/compression", u, err),
+        comprobar(U::parseZfsmUrl("zfsm://unibody/sback/user+properties/compression", u, err),
                   "una propiedad");
         igual(u.section, "properties", "la seccion, en ingles");
         comprobar(u.detail.size() == 1 && u.detail[0] == "compression", "el detalle");
-        comprobar(U::parseZfsmUrl("zfsm://unibody/sback/user#content/docs/a.pdf", u, err)
+        comprobar(U::parseZfsmUrl("zfsm://unibody/sback/user+content/docs/a.pdf", u, err)
                       && u.detail.size() == 2 && u.detail[1] == "a.pdf",
                   "un fichero dentro del contenido");
-        comprobar(U::parseZfsmUrl("zfsm://unibody#daemon", u, err)
+        comprobar(U::parseZfsmUrl("zfsm://unibody+daemon", u, err)
                       && u.kind == U::ZfsmKind::Connection && u.section == "daemon",
                   "una seccion de la conexion");
         // Una seccion desconocida NO se rechaza: el arbol puede ganar pestañas.
-        comprobar(U::parseZfsmUrl("zfsm://unibody/sback/user#loquesea", u, err),
+        comprobar(U::parseZfsmUrl("zfsm://unibody/sback/user+loquesea", u, err),
                   "una seccion desconocida se acepta");
         // La seccion no distingue mayusculas.
-        comprobar(U::parseZfsmUrl("zfsm://u/p/d#PROPERTIES", u, err) && u.section == "properties",
+        comprobar(U::parseZfsmUrl("zfsm://u/p/d+PROPERTIES", u, err) && u.section == "properties",
                   "la seccion se normaliza a minusculas");
+        // «#» is kept for bookmarks: refused, not passed on to zfs as part of a name.
+        comprobar(!U::parseZfsmUrl("zfsm://u/p/d#mark", u, err)
+                      && err.find("bookmark") != std::string::npos,
+                  "zfsm: a '#' is refused, it is for bookmarks");
+        // A «+» after the section is part of the file name, and survives a round trip.
+        comprobar(U::parseZfsmUrl("zfsm://u/p/d+content/src/c++/a#1.txt", u, err)
+                      && u.section == "content" && u.detail.size() == 3 && u.detail[1] == "c++"
+                      && u.detail[2] == "a#1.txt",
+                  "zfsm: '+' and '#' inside a file name are the file's");
+        {
+            U::ZfsmUrl again;
+            comprobar(U::parseZfsmUrl(U::formatZfsmUrl(u), again, err) && again.detail == u.detail,
+                      "zfsm: and they come back the same after formatting");
+        }
         comprobar(U::parseZfsmUrl("ZFSM://u/p/d", u, err), "el esquema tampoco distingue caja");
 
         // Espacios: ZFS los admite en los nombres, asi que hay que codificarlos.
@@ -3086,13 +3099,10 @@ void caso44() {
         }
 
         // Ida y vuelta: es lo que impide que las dos mitades se separen con el tiempo.
-        for (const char* caso : {"zfsm://unibody",
-                                 "zfsm://unibody#daemon",
-                                 "zfsm://unibody/sback",
-                                 "zfsm://unibody/sback/user",
-                                 "zfsm://unibody/sback/user@ayer",
-                                 "zfsm://unibody/sback/user#properties/compression",
-                                 "zfsm://unibody/sback/user#content/docs/a.pdf",
+        for (const char* caso : {"zfsm://unibody", "zfsm://unibody+daemon", "zfsm://unibody/sback",
+                                 "zfsm://unibody/sback/user", "zfsm://unibody/sback/user@ayer",
+                                 "zfsm://unibody/sback/user+properties/compression",
+                                 "zfsm://unibody/sback/user+content/docs/a.pdf",
                                  "zfsm://local/winpool/sa@antes%20de%20migrar"}) {
             U::ZfsmUrl x;
             std::string e2;
@@ -3101,7 +3111,10 @@ void caso44() {
         }
 
         // Lo que debe RECHAZAR, y por que.
-        struct { const char* url; const char* porque; } malas[] = {
+        struct {
+            const char* url;
+            const char* porque;
+        } malas[] = {
             {"http://unibody/sback", "otro esquema"},
             {"zfsm://", "sin conexion"},
             {"zfsm:///sback", "conexion vacia"},
@@ -3109,7 +3122,7 @@ void caso44() {
             {"zfsm://u/p/d@a@b", "dos '@'"},
             {"zfsm://u/p/d@con/barra", "el snapshot no lleva '/'"},
             {"zfsm://u/p//d", "tramo vacio"},
-            {"zfsm://u/p/d#", "'#' sin seccion"},
+            {"zfsm://u/p/d+", "'+' sin seccion"},
             {"zfsm://u/p/d%ZZ", "por-ciento invalido"},
             {"zfsm://u/p/d%4", "por-ciento a medias"},
         };
@@ -3623,7 +3636,7 @@ void caso49() {
                       "gsa: una conexión sola no es un destino");
             comprobar(!G::targetFromUrl("zfsm://unib/sback@ayer", guardado, m),
                       "gsa: un snapshot no es un destino");
-            comprobar(!G::targetFromUrl("zfsm://unib/sback#content/x", guardado, m),
+            comprobar(!G::targetFromUrl("zfsm://unib/sback+content/x", guardado, m),
                       "gsa: una sección no es un destino");
             comprobar(!G::targetFromUrl("zfsm://unib/sback/*", guardado, m),
                       "gsa: un patrón no es un destino");
@@ -4310,7 +4323,7 @@ void caso49() {
         }
 
         {
-            // --- What `destroy ds#content/<rel>` may delete.
+            // --- What `destroy ds+content/<rel>` may delete.
             namespace AV = zfsmgr::commands::advanced;
             // The source of `fromdir --delete-source`: absolute, clean, and not the root
             // or a first-level directory.
@@ -4568,7 +4581,7 @@ void caso49() {
         }
 
         {
-            // Subárboles de ficheros: `#content/{a,b}`.
+            // Subárboles de ficheros: `+content/{a,b}`.
             comprobar(AV::contentPaths("") == std::vector<std::string>{""},
                       "contenido: sin ruta es el árbol entero");
             comprobar(AV::contentPaths("sub") == std::vector<std::string>{"sub"},

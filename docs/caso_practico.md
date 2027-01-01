@@ -78,10 +78,10 @@ Crear uno es `create` estando en su padre, con sus propiedades si hace falta:
 ```
 cd linux1/tank/data/srvs
 create Correo compression=zstd atime=off
-ls #properties
+ls +properties
 ```
 
-`atime=off` en lo que se lee mucho (correo, multimedia) evita que leer cuente como escribir: afecta a los snapshots, porque un dataset que solo se ha leído no cambia. Mirar dentro sin salir del CLI: `ls #content` lista los ficheros del dataset, y `cd #content/2023` entra en un directorio.
+`atime=off` en lo que se lee mucho (correo, multimedia) evita que leer cuente como escribir: afecta a los snapshots, porque un dataset que solo se ha leído no cambia. Mirar dentro sin salir del CLI: `ls +content` lista los ficheros del dataset, y `cd +content/2023` entra en un directorio.
 
 ## 3. ROMs: un dataset por consola (breakdown)
 
@@ -202,9 +202,9 @@ Tres escenas, de la más frecuente a la peor.
 
 ```
 cd linux1/tank/data/srvs/Correo@GSA-daily-20261014-000418
-ls #content
-cd #content/<carpeta-del-buzón>
-cp zfsm://linux1/tank/data/srvs/Correo@GSA-daily-20261014-000418#content/<carpeta-del-buzón> zfsm://linux1/tank/data/srvs/Correo#content/recuperado
+ls +content
+cd +content/<carpeta-del-buzón>
+cp zfsm://linux1/tank/data/srvs/Correo@GSA-daily-20261014-000418+content/<carpeta-del-buzón> zfsm://linux1/tank/data/srvs/Correo+content/recuperado
 ```
 
 `cp` es un trabajo del daemon y conserva dueños, permisos, fechas y atributos extendidos. Con `--check` enseña qué haría sin tocar nada.
@@ -256,7 +256,7 @@ La ventana ejecuta por debajo las mismas órdenes del CLI, así que lo que funci
 | Que una máquina pueda recibir nivelaciones | `peers --listen 0.0.0.0 --on zfsm://linux2` | — |
 | Darle a linux1 las credenciales de las demás | `peers --push --on zfsm://linux1` | Conexiones → Entregar credenciales de las demás máquinas… |
 | Crear un dataset | `create Correo compression=zstd atime=off` | Crear dataset |
-| Ver ficheros de un dataset o un snapshot | `ls #content` | Nodo de contenido del árbol |
+| Ver ficheros de un dataset o un snapshot | `ls +content` | Nodo de contenido del árbol |
 | Directorio → dataset | `breakdown gba gba snes snes` | Desglosar |
 | Datasets hijos → directorios | `assemble "A. A. Milne"` | Ensamblar |
 | Programar snapshots y copia a linux2 | `schedule --daily 7 --to zfsm://linux2/backup/data/git --level` | Pestaña Programaciones |
@@ -264,7 +264,7 @@ La ventana ejecuta por debajo las mismas órdenes del CLI, así que lo que funci
 | Hacer ahora la pasada de un dataset | `schedule run --wait` | Programaciones → Ejecutar ahora |
 | Ver y parar trabajos | `jobs -a`, `job cancel <id>` | Caja Jobs |
 | Registro del daemon | `log --on zfsm://linux1` | Conexiones → Log del daemon |
-| Recuperar ficheros de un snapshot | `cp …@snap#content/x …#content/recuperado` | — |
+| Recuperar ficheros de un snapshot | `cp …@snap+content/x …+content/recuperado` | — |
 | Copia de un snapshot para mirar | `clone tank/data/srvs/DocHistorica-ayer` | Clonar |
 | Volver a un snapshot | `rollback` | Rollback |
 | Mandar un dataset a otra máquina | `send zfsm://linux1/tank/data/srvs -R` | Enviar aquí desde…, con descendientes (-R) |

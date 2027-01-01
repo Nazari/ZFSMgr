@@ -17,13 +17,13 @@
 // the pool.
 //
 //     zfsm://unibody                                    the connection
-//     zfsm://unibody#daemon                             its Daemon tab
+//     zfsm://unibody+daemon                             its Daemon tab
 //     zfsm://unibody/sback                              the pool, which IS ALSO a dataset
 //     zfsm://unibody/sback@before                       its snapshot
 //     zfsm://unibody/sback/user                         a dataset
 //     zfsm://unibody/sback/user@yesterday               a snapshot
-//     zfsm://unibody/sback/user#properties/compression  a property
-//     zfsm://unibody/sback/user#content/docs/a.pdf      a file inside
+//     zfsm://unibody/sback/user+properties/compression  a property
+//     zfsm://unibody/sback/user+content/docs/a.pdf      a file inside
 //
 // **For now it only NAMES.** Resolving —going to fetch what it names, opening it in the
 // tree, accepting it from the system command line— comes later and is built on top
@@ -60,14 +60,21 @@ enum class ZfsmKind {
 // Other names are accepted: an unknown section is valid and whoever resolves it decides
 // what to do. Rejecting them would mean touching this file every time the tree gains a
 // tab.
+// What separates the ZFS part of a URL from its section: `ds+content/docs`. It is «+» and not
+// «#» because «#» is ZFS's own mark for a bookmark (`pool/ds#mark`), and because at the start
+// of a word bash, zsh and PowerShell read «#» as a comment: `zfsmgr-cli ls #path/etc` lost its
+// argument without a word. «+» cannot be in a ZFS name and means nothing to any of those shells.
+constexpr char kSectionMark = '+';
+constexpr const char* kSectionMarkStr = "+";
+
 namespace zfsmSection {
 constexpr const char* kContent = "content";
 constexpr const char* kProperties = "properties";
 constexpr const char* kPermissions = "permissions";
 constexpr const char* kInfo = "info";
 constexpr const char* kDaemon = "daemon";
-// A loose path of the MACHINE, outside any dataset: `zfsm://host#path/etc/hosts`. It hangs
-// from a connection, never from a dataset (inside a dataset that is `#content`). See
+// A loose path of the MACHINE, outside any dataset: `zfsm://host+path/etc/hosts`. It hangs
+// from a connection, never from a dataset (inside a dataset that is `+content`). See
 // copyspec::loosePathOf.
 constexpr const char* kPath = "path";
 }  // namespace zfsmSection
@@ -93,7 +100,7 @@ struct ZfsmUrl {
     std::string section;
 
     // What follows the section, already decoded and split:
-    // `#content/docs/a.pdf` -> {"docs", "a.pdf"}; `#properties/compression` ->
+    // `+content/docs/a.pdf` -> {"docs", "a.pdf"}; `+properties/compression` ->
     // {"compression"}.
     std::vector<std::string> detail;
 

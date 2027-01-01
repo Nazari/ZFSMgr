@@ -285,7 +285,7 @@ bool cmdImport(Estado& e, const LineaAnalizada& linea) {
     }
     // Las banderas de `zpool import` que la orden declara, TODAS: antes se construía
     // `import [-f] <pool>` y `-d`, `-R`, `-N`… se aceptaban sin pasarse. `-d` admite además
-    // `zfsm://<esta máquina>#path/dir`.
+    // `zfsm://<esta máquina>+path/dir`.
     std::vector<std::string> argv{"import"};
     const std::vector<std::string> nat = pet.nativas();
     for (std::size_t i = 0; i < nat.size(); ++i) {

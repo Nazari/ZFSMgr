@@ -115,7 +115,7 @@ std::vector<std::string> gsaPullers(const std::string& dataset);
 // ── Files ────────────────────────────────────────────────────────────────────
 
 std::vector<std::string> directoryContents(const std::string& path);
-// Any directory of the machine (`#path`), not only inside a ZFS mountpoint: names and
+// Any directory of the machine (`+path`), not only inside a ZFS mountpoint: names and
 // `stat`, never contents. On Windows, "/" lists the drives.
 std::vector<std::string> pathContents(const std::string& path);
 // What a path is and which dataset holds it: exists, type, owner…, dataset, relative,

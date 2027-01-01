@@ -25,7 +25,7 @@ namespace zfsmgr::cli {
 // puede seguir pegando texto —un dataset admite «/hijo», una sección admite «/ruta»— y por
 // tanto NO hay que cerrarlo con un espacio. El editor de línea no puede saberlo: lo estuvo
 // adivinando por el último carácter, y con eso acertaba en «/» y en «=» y fallaba en todo
-// lo demás; `ls #cont<TAB>` daba «ls #content » y había que borrar el espacio para poder
+// lo demás; `ls #cont<TAB>` daba «ls +content » y había que borrar el espacio para poder
 // escribir la ruta.
 using Completador =
     std::function<std::vector<std::string>(const std::string& linea, std::size_t cursor,

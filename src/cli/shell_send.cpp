@@ -34,7 +34,7 @@ bool cmdSend(Estado& e, const LineaAnalizada& linea) {
                       "          [banderas de zfs send] [--wait]\n"
                       "  El destino es una URL: puede estar en OTRA máquina.\n"
                       "  Sin --from se usa el sitio actual como origen.\n"
-                      "  Cualquiera de los dos puede ser un fichero con el flujo («#path/…»).\n"
+                      "  Cualquiera de los dos puede ser un fichero con el flujo («+path/…»).\n"
                       "  Con --base solo viaja lo que cambió desde ahí (lo que la interfaz\n"
                       "  llama «Nivelar»).\n"),
                    stderr);

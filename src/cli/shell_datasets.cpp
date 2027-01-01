@@ -5,7 +5,7 @@
 
 namespace zfsmgr::cli::detail {
 
-// `destroy ds#content/<rel>`: a file, or with -r a directory, inside a mounted dataset. The
+// `destroy ds+content/<rel>`: a file, or with -r a directory, inside a mounted dataset. The
 // agent checks everything again (see --mutate-remove-content); asking here first is only so
 // that a refusal comes before the question, not after it.
 bool borraContenido(Estado& e, const Peticion& pet, const ZfsmUrl& destino) {

@@ -336,15 +336,15 @@ def casos_lectura(ctx):
                  r'"type": "snapshot"'])
     caso(ctx, "ls: los pools llevan su guid en json",
          ["cd Local", "format json", "ls"], espera=[rf'"guid": "\d+"'])
-    caso(ctx, "ls #properties --pool: las del pool, no las de su dataset raíz",
-         [f"cd Local/{P}", "ls #properties --pool"], espera=[r"^ashift\s", r"^health\s"],
+    caso(ctx, "ls +properties --pool: las del pool, no las de su dataset raíz",
+         [f"cd Local/{P}", "ls +properties --pool"], espera=[r"^ashift\s", r"^health\s"],
          no_espera=[r"^compression\s"])
-    caso(ctx, "ls #path en json: el nombre de un enlace es su nombre y el destino va aparte",
-         ["format json", "ls zfsm://local#path"], espera=[r'"name": "bin"', r'"target": "usr/bin"'])
-    caso(ctx, "ls: #properties enseña las propiedades",
-         [f"cd Local/{P}/datos", "ls #properties"], espera=[r"mountpoint", r"compression"])
-    caso(ctx, "ls: #content enseña los ficheros",
-         [f"cd Local/{P}/datos", "ls #content"], espera=[r"fichero\.txt", r"sub"])
+    caso(ctx, "ls +path en json: el nombre de un enlace es su nombre y el destino va aparte",
+         ["format json", "ls zfsm://local+path"], espera=[r'"name": "bin"', r'"target": "usr/bin"'])
+    caso(ctx, "ls: +properties enseña las propiedades",
+         [f"cd Local/{P}/datos", "ls +properties"], espera=[r"mountpoint", r"compression"])
+    caso(ctx, "ls: +content enseña los ficheros",
+         [f"cd Local/{P}/datos", "ls +content"], espera=[r"fichero\.txt", r"sub"])
     caso(ctx, "get: devuelve el valor que ZFS tiene puesto",
          [f"cd Local/{P}/datos", "set compression=lz4", "get compression"],
          espera=[r"^lz4$"],
@@ -407,11 +407,11 @@ def casos_volumenes(ctx):
              espera=[r"^vol\s+volume\s"],
              no_espera=[r"^vol\s+dataset\s"])
         # Y lo que de verdad importa: que no mande a buscar un montaje que no existe.
-        caso(ctx, "ls #content de un volumen lo dice, en vez de «no está montado»",
-             [f"ls zfsm://local/{P}/vol#content"], idioma="es",
+        caso(ctx, "ls +content de un volumen lo dice, en vez de «no está montado»",
+             [f"ls zfsm://local/{P}/vol+content"], idioma="es",
              espera=[r"VOLUMEN"], no_espera=[r"no está montado"])
         caso(ctx, "ls: y en inglés también dice que es un volumen",
-             [f"ls zfsm://local/{P}/vol#content"], idioma="en",
+             [f"ls zfsm://local/{P}/vol+content"], idioma="en",
              espera=[r"VOLUME"], no_espera=[r"not mounted"])
         # --- La columna ESTADO: una sola pregunta para las dos clases de cosa.
         #
@@ -481,8 +481,8 @@ def casos_volumenes(ctx):
 
         # Un dataset sin montar SIGUE diciendo lo suyo: el arreglo no puede tragarse ese caso.
         sh(ctx, f"zfs create -o canmount=off {P}/apagado", root=True)
-        caso(ctx, "ls #content de un dataset sin montar sigue diciendo lo de siempre",
-             [f"ls zfsm://local/{P}/apagado#content"], idioma="es",
+        caso(ctx, "ls +content de un dataset sin montar sigue diciendo lo de siempre",
+             [f"ls zfsm://local/{P}/apagado+content"], idioma="es",
              espera=[r"no está montado"], no_espera=[r"VOLUMEN"])
     finally:
         sh(ctx, f"zfs destroy {P}/vol", root=True)
@@ -915,11 +915,11 @@ def casos_patrones(ctx):
     hijos = f"zfs list -H -o name -r {P}"
 
     # --- ls: el último tramo FILTRA las filas.
-    caso(ctx, "patrones: #properties/u* deja solo las que empiezan por u",
-         [f"ls {U}#properties/u*"], rc=0, espera=[r"^used\s"],
+    caso(ctx, "patrones: +properties/u* deja solo las que empiezan por u",
+         [f"ls {U}+properties/u*"], rc=0, espera=[r"^used\s"],
          no_espera=[r"^compression\s", r"^atime\s"])
-    caso(ctx, "patrones: #properties/{a*, b*} con espacio, como se escribe a mano",
-         [f"ls {U}#properties/{{a*, b*}}"], rc=0, espera=[r"^atime\s", r"^available\s"],
+    caso(ctx, "patrones: +properties/{a*, b*} con espacio, como se escribe a mano",
+         [f"ls {U}+properties/{{a*, b*}}"], rc=0, espera=[r"^atime\s", r"^available\s"],
          no_espera=[r"^used\s"])
     caso(ctx, "patrones: ls de hijos filtra las FILAS, no lista el contenido de cada uno",
          [f"ls {U}/hijo*"], rc=0, espera=[r"^hijoA\s", r"^hijoB\s"],
@@ -933,8 +933,8 @@ def casos_patrones(ctx):
     caso(ctx, "patrones: @auto-* deja solo esas instantáneas",
          [f"ls {U}/datos@auto-*"], rc=0, espera=[r"^@auto-1\s", r"^@auto-2\s"],
          no_espera=[r"^@manual\s", r"^@s1\s"])
-    caso(ctx, "patrones: %2A es un asterisco LITERAL en #content",
-         [f"ls {U}/datos#content/a%2A*"], rc=0, espera=[r"^a\*b\.txt\s"],
+    caso(ctx, "patrones: %2A es un asterisco LITERAL en +content",
+         [f"ls {U}/datos+content/a%2A*"], rc=0, espera=[r"^a\*b\.txt\s"],
          no_espera=[r"^axb\.txt\s"])
     caso(ctx, "patrones: sin coincidencias es un ERROR, no una lista vacía",
          [f"ls {U}/zz*"], rc=1, idioma="es", espera=[r"nada coincide con"])
@@ -1031,7 +1031,7 @@ def casos_patrones_copia(ctx):
 
     # --- cp: varios orígenes a UN destino.
     caso(ctx, "patrones cp: *.log copia los que casan, sin los ocultos",
-         [f"cp {U}/datos#content/*.log {U}/hijoA --wait"], rc=0, idioma="es",
+         [f"cp {U}/datos+content/*.log {U}/hijoA --wait"], rc=0, idioma="es",
          espera=[r"2 destinos casan"],
          estado=[("hijoA tiene x1.log y x2.log", hay(f"/mnt/{P}/hijoA"), r"\Ax1\.log\nx2\.log\n?\Z")])
     # `jobs -a`: todas las conexiones, desde la raíz, con la columna CONEXIÓN; y --detail
@@ -1050,46 +1050,46 @@ def casos_patrones_copia(ctx):
          ["jobs"], rc=1, idioma="es", espera=[r"jobs -a"])
     # Varios orígenes en la misma máquina: UN trabajo, no uno por fichero.
     caso(ctx, "patrones cp: varios orígenes sin --wait son UN solo trabajo",
-         [f"cp {U}/datos#content/*.log {U}/otro"], rc=0, idioma="es",
+         [f"cp {U}/datos+content/*.log {U}/otro"], rc=0, idioma="es",
          veces=[(r"en marcha como trabajo", 1)])
     caso(ctx, "jobs --detail: el trabajo de cp dice qué copia y adónde",
          [f"jobs --on {U} --history --detail"], idioma="es",
          espera=[r"QUÉ HACE", r"cp /mnt/\S+/datos/x1\.log -> /mnt/\S+/otro/x1\.log \(\+1\)"])
     caso(ctx, "patrones cp: dos orígenes que llegarían con el mismo nombre se niegan",
-         [f"cp {U}/datos#content/d*/y.log {U}/hijoB --wait"], rc=1, idioma="es",
+         [f"cp {U}/datos+content/d*/y.log {U}/hijoB --wait"], rc=1, idioma="es",
          espera=[r"mismo nombre"],
          estado=[("hijoB sigue vacío", hay(f"/mnt/{P}/hijoB"), r"\A\Z")])
     caso(ctx, "patrones cp: un destino que casa con varios se niega",
-         [f"cp {U}/datos#content/c.txt {U}/hijo* --wait"], rc=1, idioma="es",
+         [f"cp {U}/datos+content/c.txt {U}/hijo* --wait"], rc=1, idioma="es",
          espera=[r"necesita UN destino"],
          estado=[("hijoB sigue vacío", hay(f"/mnt/{P}/hijoB"), r"\A\Z")])
     caso(ctx, "patrones cp: --as con varios orígenes se niega",
-         [f"cp {U}/datos#content/*.log {U}/hijoB --as z --wait"], rc=1, idioma="es",
+         [f"cp {U}/datos+content/*.log {U}/hijoB --as z --wait"], rc=1, idioma="es",
          espera=[r"--as"],
          estado=[("hijoB sigue vacío", hay(f"/mnt/{P}/hijoB"), r"\A\Z")])
     caso(ctx, "patrones cp: un origen sin coincidencias es un error",
-         [f"cp {U}/datos#content/*.zz {U}/hijoB --wait"], rc=1, idioma="es",
+         [f"cp {U}/datos+content/*.zz {U}/hijoB --wait"], rc=1, idioma="es",
          espera=[r"nada coincide"])
     caso(ctx, "patrones cp: un destino con patrón que casa con UNO vale",
-         [f"cp {U}/datos#content/c.txt {U}/ot* --wait"], rc=0,
+         [f"cp {U}/datos+content/c.txt {U}/ot* --wait"], rc=0,
          estado=[("otro/c.txt", f"cat /mnt/{P}/otro/c.txt", r"^c$")])
 
-    # --- rsync: con comodines en #content, cada uno aterriza CON SU NOMBRE.
+    # --- rsync: con comodines en +content, cada uno aterriza CON SU NOMBRE.
     caso(ctx, "patrones rsync: d* deja otro/d1 y otro/d2, como rsync src/d* dst/",
-         [f"rsync {U}/otro --from {U}/datos#content/d* --wait"], rc=0,
+         [f"rsync {U}/otro --from {U}/datos+content/d* --wait"], rc=0,
          estado=[("otro/d1/y.log", f"cat /mnt/{P}/otro/d1/y.log", r"^y1$"),
                  ("otro/d2/y.log", f"cat /mnt/{P}/otro/d2/y.log", r"^y2$")])
     sh(ctx, f"bash -c 'echo s > /mnt/{P}/otro/d1/sobra'", root=True)
     caso(ctx, "patrones rsync: --delete solo borra DENTRO de cada uno",
-         [f"rsync {U}/otro --from {U}/datos#content/d* --delete --wait"], rc=0,
+         [f"rsync {U}/otro --from {U}/datos+content/d* --delete --wait"], rc=0,
          estado=[("otro/d1/sobra ya no está", hay(f"/mnt/{P}/otro/d1"), r"\Ay\.log\n?\Z"),
                  ("otro/c.txt sigue", f"cat /mnt/{P}/otro/c.txt", r"^c$")])
     caso(ctx, "patrones rsync: un fichero con patrón aterriza dentro del destino",
-         [f"rsync {U}/hijoB --from {U}/datos#content/c.tx? --wait"], rc=0,
+         [f"rsync {U}/hijoB --from {U}/datos+content/c.tx? --wait"], rc=0,
          estado=[("hijoB/c.txt", f"cat /mnt/{P}/hijoB/c.txt", r"^c$")])
     # Sin comodines, las llaves son lo de siempre: el CONTENIDO de cada uno al destino.
     caso(ctx, "patrones rsync: {d1} sin comodines vuelca el contenido, como siempre",
-         [f"rsync {U}/hijoB --from {U}/datos#content/{{d1}} --wait"], rc=0,
+         [f"rsync {U}/hijoB --from {U}/datos+content/{{d1}} --wait"], rc=0,
          estado=[("hijoB/y.log", f"cat /mnt/{P}/hijoB/y.log", r"^y1$"),
                  ("no hay hijoB/d1", hay(f"/mnt/{P}/hijoB"), r"\A(?![\s\S]*^d1$)")])
     caso(ctx, "patrones rsync: varios datasets de origen con --delete se niega",
@@ -1100,7 +1100,7 @@ def casos_patrones_copia(ctx):
          [f"rsync {U}/hijo* --from {U}/datos --wait"], rc=1, idioma="es",
          espera=[r"necesita UN destino"])
     caso(ctx, "patrones rsync: patrón en el dataset Y en el contenido a la vez se niega",
-         [f"rsync {U}/otro --from {U}/{{hijoA,hijoB}}#content/*.log --wait"], rc=1,
+         [f"rsync {U}/otro --from {U}/{{hijoA,hijoB}}+content/*.log --wait"], rc=1,
          idioma="es", espera=[r"a la vez"])
 
     # --- send: origen y destino UNO cada uno; el último tramo del destino puede ser nuevo.
@@ -1156,7 +1156,7 @@ def casos_mensajes_capa_base(ctx):
          ["ls zfsm://local/x@a@b"], rc=1, idioma="en",
          espera=[r"two '@' in the same URL"], no_espera=[r"misma URL"])
     caso(ctx, "capa base: un error de cp sale en inglés con --lang en",
-         ["cp zfsm://local/x#properties/y /tmp"], rc=1, idioma="en",
+         ["cp zfsm://local/x+properties/y /tmp"], rc=1, idioma="en",
          espera=[r"that section names no files"], no_espera=[r"no nombra ficheros"])
     # PowerShell antepone un BOM a lo que pasa por una tubería si su codificación de salida
     # es UTF-8 con BOM: la primera orden llegaba con un carácter invisible delante.
@@ -1344,7 +1344,7 @@ def casos_send_fichero(ctx):
     prepara(ctx)
     caso = lambda *a, **k: globals()["caso"](*a, idioma="es", **k)
     dst = "/var/tmp/zfsmgr-prueba-flujo"
-    F = f"zfsm://local#path{dst}"
+    F = f"zfsm://local+path{dst}"
     U = f"zfsm://local/{P}"
     sh(ctx, f"rm -rf {dst} && mkdir -p {dst}", root=True)
     sh(ctx, f"bash -c 'head -c 3000000 /dev/urandom > /mnt/{P}/datos/flujo.bin'", root=True)
@@ -1372,7 +1372,7 @@ def casos_send_fichero(ctx):
     caso(ctx, "send --from un fichero no admite --base ni banderas",
          [f"send {U}/x --from {F}/s.zfs -R"], rc=2, espera=[r"no valen «--base» ni las banderas"])
     caso(ctx, "send --from la raíz de .zfs/snapshot vale como el snapshot",
-         [f"send {F}/s2.zfs --from zfsm://local#path/mnt/{P}/datos/.zfs/snapshot/sf1 --wait"],
+         [f"send {F}/s2.zfs --from zfsm://local+path/mnt/{P}/datos/.zfs/snapshot/sf1 --wait"],
          rc=0, espera=[rf"→ {re.escape(U)}/datos@sf1"],
          estado=[("el fichero está", f"stat -c %s {dst}/s2.zfs", r"^\d+$")])
     sh(ctx, f"bash -c 'zfs recv -A {P}/cortado; zfs destroy -r {P}/cortado; "
@@ -1390,7 +1390,7 @@ def casos_send_comprimido(ctx):
     prepara(ctx)
     caso = lambda *a, **k: globals()["caso"](*a, idioma="es", **k)
     dst = "/var/tmp/zfsmgr-prueba-comp"
-    F = f"zfsm://local#path{dst}"
+    F = f"zfsm://local+path{dst}"
     U = f"zfsm://local/{P}"
     sh(ctx, f"rm -rf {dst} && mkdir -p {dst}", root=True)
     # Comprimible a propósito: con datos aleatorios no se vería si comprime o no.
@@ -1483,14 +1483,14 @@ def casos_sin_montar(ctx):
     montado = f"zfs get -H -o value mounted {be}"
     punto = f"zfs get -H -o value,source mountpoint {be}"
     temporales = "bash -c 'ls -d /tmp/zfsmgr-ro-* /tmp/zfsmgr-sync-* 2>/dev/null | wc -l'"
-    caso(ctx, "sin montar: ls de #content lo monta en solo lectura, y lo suelta",
-         [f"ls {U}/arranque#content/etc"], rc=0,
+    caso(ctx, "sin montar: ls de +content lo monta en solo lectura, y lo suelta",
+         [f"ls {U}/arranque+content/etc"], rc=0,
          espera=[r"se monta en solo lectura", r"^hostname\s+file\s"],
          estado=[("sigue sin montar", montado, r"^no$"),
                  ("su punto de montaje no cambia", punto, r"^/mnt/\S+/sistema\s+received$"),
                  ("no queda ningún temporal", temporales, r"^0$")])
     caso(ctx, "sin montar: cp HACIA él se niega, no escribe en la ruta de la propiedad",
-         [f"cp zfsm://local#path/etc/hostname {U}/arranque#content/etc/"], rc=1,
+         [f"cp zfsm://local+path/etc/hostname {U}/arranque+content/etc/"], rc=1,
          espera=[r"no se escribe en él"])
     caso(ctx, "sin montar: breakdown en un temporal, y le devuelve su punto RECIBIDO sin montar nada",
          [f"breakdown usr usr --on {U}/arranque --wait"], rc=0,
@@ -1509,7 +1509,7 @@ def casos_sin_montar(ctx):
                  ("el padre, sin montar y con su punto", punto, r"^/mnt/\S+/sistema\s+received$"),
                  ("no queda ningún temporal", temporales, r"^0$")])
     caso(ctx, "sin montar: el contenido vuelve a estar en usr/bin",
-         [f"ls {U}/arranque#content/usr/bin"], rc=0, espera=[r"^ls\s+file\s"])
+         [f"ls {U}/arranque+content/usr/bin"], rc=0, espera=[r"^ls\s+file\s"])
     sh(ctx, f"bash -c 'zfs destroy -r {be}; zfs destroy -r {P}/origen'", root=True)
 
 
@@ -2940,7 +2940,7 @@ def casos_tab_continua(ctx):
     P = POOL_LOCAL
     prepara(ctx)
     U = f"zfsm://local/{P}"
-    nombre = "tabulador: tras un nombre completo propone «/», «@», «#» o «#path/», sin repetir lo común"
+    nombre = "tabulador: tras un nombre completo propone «/», «@», «#» o «+path/», sin repetir lo común"
     fichero = os.path.join(ctx.dir_tmp, ".maestra")
     r, w = os.pipe()
     with open(fichero) as f:
@@ -2975,13 +2975,13 @@ def casos_tab_continua(ctx):
     pool = lee(4)
     os.write(fd, f"\x15cd {LOC}#\t".encode())
     seccion = lee(3)
-    os.write(fd, f"\x15cd {LOC}#path/et\t".encode())
+    os.write(fd, f"\x15cd {LOC}+path/et\t".encode())
     ruta = lee(3)
     # «..» se completa con su barra, como en bash: no ofrecía nada porque ningún hijo se
-    # llama así. En una URL de datasets y dentro de `#path`.
+    # llama así. En una URL de datasets y dentro de `+path`.
     os.write(fd, f"\x15cd {LOC}/..\t".encode())
     subir = lee(3)
-    os.write(fd, f"\x15ls zfsm://{LOC}#path/etc/..\t".encode())
+    os.write(fd, f"\x15ls zfsm://{LOC}+path/etc/..\t".encode())
     subir_path = lee(3)
     os.write(fd, b"\x15exit\r")
     lee(1)
@@ -2996,17 +2996,17 @@ def casos_tab_continua(ctx):
     def enLinea(texto):
         filas = [l.rstrip() for l in texto.replace("\r", "\n").split("\n") if l.startswith("zfsm://> ")]
         return filas[-1] if filas else ""
-    # Una máquina sigue con «/» (sus pools) o con `#path/` (sus ficheros): se enseñan las dos.
-    if not re.search(rf"^\s+{LOC}/\s+{LOC}#path/\s*$", conexion.replace("\r", ""), re.M):
-        problemas.append(f"`cd {LOC}<tab>` no enseña «{LOC}/  {LOC}#path/»")
-    if not enLinea(seccion).endswith(f"cd {LOC}#path/"):
-        problemas.append(f"`cd {LOC}#<tab>` no escribe «{LOC}#path/»")
-    if not enLinea(ruta).endswith(f"cd {LOC}#path/etc/"):
-        problemas.append(f"`cd {LOC}#path/et<tab>` no escribe «etc/»")
+    # Una máquina sigue con «/» (sus pools) o con `+path/` (sus ficheros): se enseñan las dos.
+    if not re.search(rf"^\s+{LOC}/\s+{LOC}+path/\s*$", conexion.replace("\r", ""), re.M):
+        problemas.append(f"`cd {LOC}<tab>` no enseña «{LOC}/  {LOC}+path/»")
+    if not enLinea(seccion).endswith(f"cd {LOC}+path/"):
+        problemas.append(f"`cd {LOC}#<tab>` no escribe «{LOC}+path/»")
+    if not enLinea(ruta).endswith(f"cd {LOC}+path/etc/"):
+        problemas.append(f"`cd {LOC}+path/et<tab>` no escribe «etc/»")
     if not enLinea(subir).endswith(f"cd {LOC}/../"):
         problemas.append(f"`cd {LOC}/..<tab>` no escribe «../»")
-    if not enLinea(subir_path).endswith(f"ls zfsm://{LOC}#path/etc/../"):
-        problemas.append("`ls …#path/etc/..<tab>` no escribe «../»")
+    if not enLinea(subir_path).endswith(f"ls zfsm://{LOC}+path/etc/../"):
+        problemas.append("`ls …+path/etc/..<tab>` no escribe «../»")
     # Y las opciones se enseñan SIN lo que comparten: «ztfc16/  ztfc16#», no la URL entera
     # repetida delante de cada una.
     if not re.search(rf"^\s+{P}/\s+{P}#\s*$", pool.replace("\r", ""), re.M):
@@ -3023,29 +3023,29 @@ def casos_tab_continua(ctx):
 
 
 def casos_path(ctx):
-    """`#path`: una ruta cualquiera de la máquina, entendida en TODAS las órdenes.
+    """`+path`: una ruta cualquiera de la máquina, entendida en TODAS las órdenes.
 
     Las que manejan ficheros la usan; las de datasets solo si es EXACTAMENTE el punto de
     montaje, y nunca suben al dataset que la contiene: `destroy` de un subdirectorio no puede
-    acabar destruyendo el dataset. Lo mismo para `#content/sub` escrito a mano.
+    acabar destruyendo el dataset. Lo mismo para `+content/sub` escrito a mano.
     """
     P = POOL_LOCAL
     prepara(ctx)
     # Los mensajes se comprueban en castellano: sin `--lang` saldrían en inglés.
     caso = lambda *a, **k: globals()["caso"](*a, idioma="es", **k)
-    R = f"zfsm://local#path/mnt/{P}/datos"
+    R = f"zfsm://local+path/mnt/{P}/datos"
     U = f"zfsm://local/{P}/datos"
     caso(ctx, "path: ls de un directorio cualquiera de la máquina",
-         ["ls zfsm://local#path/etc"], rc=0, espera=[r"^hostname\s+file\s"])
+         ["ls zfsm://local+path/etc"], rc=0, espera=[r"^hostname\s+file\s"])
     caso(ctx, "path: ls de un fichero da su fila",
-         ["ls zfsm://local#path/etc/hostname"], rc=0, veces=[(r"^hostname\s+file\s", 1)])
-    caso(ctx, "path: ls de #content tiene las mismas columnas",
-         [f"ls {U}#content"], rc=0, espera=[r"^NOMBRE\s+TIPO\s+TAMAÑO\s+PERMISOS\s+DUEÑO",
+         ["ls zfsm://local+path/etc/hostname"], rc=0, veces=[(r"^hostname\s+file\s", 1)])
+    caso(ctx, "path: ls de +content tiene las mismas columnas",
+         [f"ls {U}+content"], rc=0, espera=[r"^NOMBRE\s+TIPO\s+TAMAÑO\s+PERMISOS\s+DUEÑO",
                                             r"^fichero\.txt\s+file\s"])
-    caso(ctx, "path: info dice a qué dataset pertenece y su URL #content",
+    caso(ctx, "path: info dice a qué dataset pertenece y su URL +content",
          [f"info {R}/fichero.txt"], rc=0,
          espera=[rf"^dataset\s+{re.escape(U)}$",
-                 rf"^content_url\s+{re.escape(U)}#content/fichero\.txt$"])
+                 rf"^content_url\s+{re.escape(U)}+content/fichero\.txt$"])
     caso(ctx, "path: info del punto de montaje lo dice",
          [f"info {R}"], rc=0, espera=[rf"^mountpoint_of\s+{re.escape(U)}$"])
     caso(ctx, "path: cd a un fichero se niega",
@@ -3056,16 +3056,16 @@ def casos_path(ctx):
          [f"cd {R}/sub", "cd ..", "pwd", "cd ../../../..", "pwd"], rc=0,
          espera=[rf"^{re.escape(R)}$", r"^zfsm://local$"])
     caso(ctx, "content: cd .. sube un directorio, no un dataset",
-         [f"cd {U}#content/sub", "cd ..", "pwd"], rc=0, espera=[rf"^{re.escape(U)}#content$"])
+         [f"cd {U}+content/sub", "cd ..", "pwd"], rc=0, espera=[rf"^{re.escape(U)}+content$"])
     caso(ctx, "path: el punto de montaje vale como el dataset, y lo dice",
          [f"get compression --on {R}"], rc=0, espera=[rf"→ {re.escape(U)}"])
-    caso(ctx, "path: destroy de un subdirectorio se niega y da la URL #content",
+    caso(ctx, "path: destroy de un subdirectorio se niega y da la URL +content",
          [f"destroy {R}/sub -y"], rc=1,
-         espera=[rf"no es un dataset; está dentro de {P}/datos", r"#content/sub"],
+         espera=[rf"no es un dataset; está dentro de {P}/datos", r"+content/sub"],
          estado=[("el dataset sigue", f"zfs list -H -o name {P}/datos", rf"^{P}/datos$")])
-    # `destroy ds#content/sub` borra ESE directorio (con -r), nunca el dataset que lo tiene.
-    caso(ctx, "content: destroy de #content/sub sin -r se niega, y no toca el dataset",
-         [f"destroy {U}#content/sub -y"], rc=2, espera=[r"es un directorio"],
+    # `destroy ds+content/sub` borra ESE directorio (con -r), nunca el dataset que lo tiene.
+    caso(ctx, "content: destroy de +content/sub sin -r se niega, y no toca el dataset",
+         [f"destroy {U}+content/sub -y"], rc=2, espera=[r"es un directorio"],
          estado=[("el dataset sigue", f"zfs list -H -o name {P}/datos", rf"^{P}/datos$"),
                  ("y el directorio", f"bash -c 'test -d /mnt/{P}/datos/sub && echo SI'", r"^SI$")])
     # Una sección mal escrita se rechaza en el `cd`, no después en lo que se haga dentro.
@@ -3074,30 +3074,30 @@ def casos_path(ctx):
     caso(ctx, "sección desconocida: y cualquier otra orden también",
          [f"ls {U}#prop"], rc=1, espera=[r"«#prop» no es una sección"])
     caso(ctx, "path: una ruta suelta no es una máquina",
-         ["devices zfsm://local#path/dev"], rc=1, espera=[r"no es una conexión"])
-    caso(ctx, "path: #path en un dataset se rechaza",
-         [f"ls {U}#path/x"], espera=[r"cuelga de una máquina"])
+         ["devices zfsm://local+path/dev"], rc=1, espera=[r"no es una conexión"])
+    caso(ctx, "path: +path en un dataset se rechaza",
+         [f"ls {U}+path/x"], espera=[r"cuelga de una máquina"])
     caso(ctx, "path: comodines en el último tramo",
          [f"ls {R}/*.txt"], rc=0, espera=[r"^fichero\.txt\s"], no_espera=[r"otro\.txt"])
     dst = "/var/tmp/zfsmgr-prueba-path"
     sh(ctx, f"rm -rf {dst} && mkdir -p {dst}", root=True)
     caso(ctx, "path: rsync de un dataset a una ruta suelta",
-         [f"rsync zfsm://local#path{dst} --on {U}#content/sub --wait"], rc=0,
+         [f"rsync zfsm://local+path{dst} --on {U}+content/sub --wait"], rc=0,
          estado=[("el fichero llegó", f"cat {dst}/otro.txt", r"^anidado$")])
     caso(ctx, "path: rsync a una ruta que no existe se niega",
-         [f"rsync zfsm://local#path{dst}/no-existe --on {U}"], rc=1,
+         [f"rsync zfsm://local+path{dst}/no-existe --on {U}"], rc=1,
          espera=[r"no es un directorio"])
     sh(ctx, f"rm -rf {dst}", root=True)
-    # labelclear por #path, sobre un pool de FICHERO propio: nunca sobre un disco de verdad.
+    # labelclear por +path, sobre un pool de FICHERO propio: nunca sobre un disco de verdad.
     img = f"{IMG_DIR}/ztpath.img"
     sh(ctx, f"zpool destroy ztpath", root=True)
     sh(ctx, f"rm -f {img} && truncate -s 128M {img}")
     sh(ctx, f"zpool create -f ztpath {img}", root=True)
-    caso(ctx, "path: labelclear por #path se niega con el pool importado",
-         [f"labelclear zfsm://local#path{img} -f -y"], rc=1)
+    caso(ctx, "path: labelclear por +path se niega con el pool importado",
+         [f"labelclear zfsm://local+path{img} -f -y"], rc=1)
     sh(ctx, "zpool destroy ztpath", root=True)
-    caso(ctx, "path: labelclear por #path, con la máquina de la URL",
-         [f"labelclear zfsm://local#path{img} -f -y"], rc=0, espera=[r"borrada la etiqueta"])
+    caso(ctx, "path: labelclear por +path, con la máquina de la URL",
+         [f"labelclear zfsm://local+path{img} -f -y"], rc=0, espera=[r"borrada la etiqueta"])
     sh(ctx, f"rm -f {img}")
 
 
@@ -3171,55 +3171,55 @@ def casos_instantaneas(ctx):
     # `mountpoint` DE LA INSTANTÁNEA —que es «-» siempre— y contestaba «no está montado en
     # ningún sitio» aunque el contenido estuviera ahí mismo. El caso mira que salga el
     # fichero, no que no salga el error: un mensaje que cambie de texto seguiría pasando.
-    caso(ctx, "ls #content de una instantánea enseña lo que tenía dentro",
-         [f"cd Local/{P}/datos@s1", "ls #content"], idioma="es",
+    caso(ctx, "ls +content de una instantánea enseña lo que tenía dentro",
+         [f"cd Local/{P}/datos@s1", "ls +content"], idioma="es",
          espera=[r"^fichero\.txt\b", r"^sub\b"],
          no_espera=[r"no está montado", r"not mounted"])
-    caso(ctx, "ls #content de una instantánea baja a sus subdirectorios",
-         [f"cd Local/{P}/datos@s1", "ls #content/sub"], idioma="es",
+    caso(ctx, "ls +content de una instantánea baja a sus subdirectorios",
+         [f"cd Local/{P}/datos@s1", "ls +content/sub"], idioma="es",
          espera=[r"^otro\.txt\b"])
     # Y que lo que enseña es la FOTO, no el dataset de ahora: si leyera el directorio vivo,
     # un fichero creado después de la instantánea saldría también.
     sh(ctx, f"bash -c 'echo posterior > /mnt/{P}/datos/despues.txt'", root=True)
-    caso(ctx, "ls #content de una instantánea no enseña lo escrito DESPUÉS",
-         [f"cd Local/{P}/datos@s1", "ls #content"], idioma="es",
+    caso(ctx, "ls +content de una instantánea no enseña lo escrito DESPUÉS",
+         [f"cd Local/{P}/datos@s1", "ls +content"], idioma="es",
          espera=[r"^fichero\.txt\b"], no_espera=[r"^despues\.txt\b"])
-    caso(ctx, "ls #content del dataset sí enseña lo escrito después",
-         [f"cd Local/{P}/datos", "ls #content"], idioma="es",
+    caso(ctx, "ls +content del dataset sí enseña lo escrito después",
+         [f"cd Local/{P}/datos", "ls +content"], idioma="es",
          espera=[r"^despues\.txt\b"])
 
-    # --- `destroy ds#content/<ruta>` borra ESE fichero o directorio, nada más.
+    # --- `destroy ds+content/<ruta>` borra ESE fichero o directorio, nada más.
     existe = lambda ruta: f"bash -c 'test -e {ruta} && echo SI || echo NO'"
-    caso(ctx, "destroy #content: borra un fichero del dataset",
-         [f"cd Local/{P}/datos", "destroy #content/despues.txt"], idioma="es",
+    caso(ctx, "destroy +content: borra un fichero del dataset",
+         [f"cd Local/{P}/datos", "destroy +content/despues.txt"], idioma="es",
          espera=[r"borrado .*despues\.txt"],
          estado=[("el fichero ya no está", existe(f"/mnt/{P}/datos/despues.txt"), r"^NO$"),
                  ("el dataset sigue", f"zfs list -H -o name {P}/datos", rf"^{P}/datos$")])
     sh(ctx, f"bash -c 'echo otra > /mnt/{P}/datos/relativo.txt'", root=True)
-    caso(ctx, "destroy: con el nombre suelto desde dentro de #content",
-         [f"cd Local/{P}/datos#content", "destroy relativo.txt"], idioma="es",
+    caso(ctx, "destroy: con el nombre suelto desde dentro de +content",
+         [f"cd Local/{P}/datos+content", "destroy relativo.txt"], idioma="es",
          estado=[("borrado", existe(f"/mnt/{P}/datos/relativo.txt"), r"^NO$")])
-    caso(ctx, "destroy #content: un directorio sin -r se niega",
-         [f"cd Local/{P}/datos", "destroy #content/sub"], idioma="es",
+    caso(ctx, "destroy +content: un directorio sin -r se niega",
+         [f"cd Local/{P}/datos", "destroy +content/sub"], idioma="es",
          espera=[r"es un directorio"],
          estado=[("sigue ahí", existe(f"/mnt/{P}/datos/sub/otro.txt"), r"^SI$")])
-    caso(ctx, "destroy -r #content: el directorio con lo de dentro",
-         [f"cd Local/{P}/datos", "destroy -r #content/sub"], idioma="en",
+    caso(ctx, "destroy -r +content: el directorio con lo de dentro",
+         [f"cd Local/{P}/datos", "destroy -r +content/sub"], idioma="en",
          espera=[r"deleted"],
          estado=[("ya no está", existe(f"/mnt/{P}/datos/sub"), r"^NO$")])
-    caso(ctx, "destroy #content/.zfs: las instantáneas son de solo lectura",
-         [f"cd Local/{P}/datos", "destroy #content/.zfs/snapshot/s1/fichero.txt"], idioma="es",
+    caso(ctx, "destroy +content/.zfs: las instantáneas son de solo lectura",
+         [f"cd Local/{P}/datos", "destroy +content/.zfs/snapshot/s1/fichero.txt"], idioma="es",
          espera=[r"solo lectura"],
          estado=[("la foto intacta", existe(f"/mnt/{P}/datos/.zfs/snapshot/s1/fichero.txt"),
                   r"^SI$")])
-    caso(ctx, "destroy #content de una instantánea: se niega",
-         [f"cd Local/{P}/datos@s1", "destroy #content/fichero.txt"], idioma="es",
+    caso(ctx, "destroy +content de una instantánea: se niega",
+         [f"cd Local/{P}/datos@s1", "destroy +content/fichero.txt"], idioma="es",
          espera=[r"solo lectura"], no_espera=[r"DESTRUIR"])
     # Un dataset hijo montado DENTRO no es un directorio del padre: no se entra en él.
     sh(ctx, f"zfs create {P}/datos/hijo", root=True)
     sh(ctx, f"bash -c 'echo h > /mnt/{P}/datos/hijo/h.txt'", root=True)
-    caso(ctx, "destroy -r #content: no entra en un dataset hijo montado dentro",
-         [f"cd Local/{P}/datos", "destroy -r #content/hijo"], idioma="es",
+    caso(ctx, "destroy -r +content: no entra en un dataset hijo montado dentro",
+         [f"cd Local/{P}/datos", "destroy -r +content/hijo"], idioma="es",
          espera=[r"otro sistema de ficheros"],
          estado=[("el hijo intacto", existe(f"/mnt/{P}/datos/hijo/h.txt"), r"^SI$")])
     sh(ctx, f"zfs destroy {P}/datos/hijo", root=True)
@@ -3227,12 +3227,12 @@ def casos_instantaneas(ctx):
     # `zfs allow` sobre una instantánea escribe su error por la salida y devuelve rc=0, así
     # que el código de retorno no sirve para detectarlo: llegaba al usuario el mensaje crudo
     # de ZFS, que habla de la sintaxis de una orden que él no ha escrito.
-    caso(ctx, "ls #permissions de una instantánea explica, no suelta el error de ZFS",
-         [f"cd Local/{P}/datos@s1", "ls #permissions"], idioma="es",
+    caso(ctx, "ls +permissions de una instantánea explica, no suelta el error de ZFS",
+         [f"cd Local/{P}/datos@s1", "ls +permissions"], idioma="es",
          espera=[r"no tiene permisos delegados", rf"zfsm://local/{P}/datos"],
          no_espera=[r"snapshot delimiter", r"Failed to open dataset"])
-    caso(ctx, "ls #permissions de una instantánea, también en inglés",
-         [f"cd Local/{P}/datos@s1", "ls #permissions"], idioma="en",
+    caso(ctx, "ls +permissions de una instantánea, también en inglés",
+         [f"cd Local/{P}/datos@s1", "ls +permissions"], idioma="en",
          espera=[r"no delegated permissions"], no_espera=[r"snapshot delimiter"])
 
     # El mensaje en una frase por idioma: «puesta»/«quitada» iban sin traducir.
@@ -3710,7 +3710,7 @@ def casos_acciones(ctx):
          estado=[("el árbol está dentro del dataset",
                   f"cat /mnt/{P}/datos/origen/sub/b.txt", r"^mundo$")])
     caso(ctx, "cp: de un subárbol de dataset a una ruta suelta",
-         [f"cp zfsm://local/{P}/datos#content/origen/sub {base}/destino --wait"],
+         [f"cp zfsm://local/{P}/datos+content/origen/sub {base}/destino --wait"],
          estado=[("llega el subárbol", f"cat {base}/destino/sub/b.txt", r"^mundo$")])
     # La fecha con NANOSEGUNDOS.
     #
@@ -3733,13 +3733,13 @@ def casos_acciones(ctx):
                   r"^NADA$")])
     # Lo que se RECHAZA, en vez de interpretarse.
     caso(ctx, "cp: una sección que no nombra ficheros se rechaza",
-         [f"cp zfsm://local/{P}/datos#properties {base}/destino"],
+         [f"cp zfsm://local/{P}/datos+properties {base}/destino"],
          idioma="es", espera=[r"no nombra ficheros"])
     caso(ctx, "cp: un «..» en la ruta se rechaza",
          [f"cp /var/../etc/shadow {base}/destino"], idioma="es",
          espera=[r"no puede llevar «\.\.»"])
-    caso(ctx, "cp: «#path» colgando de un dataset se rechaza",
-         [f"cp zfsm://local/{P}/datos#path/x {base}/destino"],
+    caso(ctx, "cp: «+path» colgando de un dataset se rechaza",
+         [f"cp zfsm://local/{P}/datos+path/x {base}/destino"],
          idioma="es", espera=[r"cuelga de una máquina"])
     sh(ctx, f"rm -rf {base}", root=True)
 
@@ -3828,11 +3828,11 @@ def casos_entre_maquinas(ctx):
     os.chmod(f"{w}/dir", 0o750)
     sh(ctx, f"mkdir -p {w}", True)
     caso(ctx, "cp entre máquinas: fichero con otro nombre",
-         [f"cp {w}/f.txt zfsm://unib#path{w}/renombrado.txt --wait"], rc=0,
+         [f"cp {w}/f.txt zfsm://unib+path{w}/renombrado.txt --wait"], rc=0,
          estado=[("llega como renombrado.txt", f"cat {w}/renombrado.txt",
                   r"^entre maquinas$", True)])
     caso(ctx, "cp entre máquinas: directorio a un destino que no existe",
-         [f"cp {w}/dir zfsm://unib#path{w}/copia --wait"], rc=0,
+         [f"cp {w}/dir zfsm://unib+path{w}/copia --wait"], rc=0,
          estado=[("con su contenido", f"cat {w}/copia/a", r"^x$", True),
                  ("con el modo del original, no 755", f"stat -c '%a' {w}/copia", r"^750$",
                   True)])

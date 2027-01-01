@@ -247,7 +247,7 @@ std::string preparaMontajeTemporal(Estado& e, const ZfsmUrl& d, bool creaHijos, 
 // `breakdown --list`: the directories of a dataset that can become datasets —except those
 // that already are a child dataset or lie inside one—, with the bytes and files under each.
 // The first level only unless `--depth <n>` or `-r` (all). Unmounted, it is read from a
-// temporary read-only mount, as `ls #content` does.
+// temporary read-only mount, as `ls +content` does.
 static bool listaParaDesglosar(Estado& e, const Peticion& pet, const ZfsmUrl& destino) {
     if (!exigeDataset(destino)) {
         return false;
@@ -432,7 +432,7 @@ bool cmdToDir(Estado& e, const LineaAnalizada& linea) {
         return false;
     }
     const bool borraOrigen = pet.tiene("--delete-source");
-    // El directorio puede venir como `zfsm://<misma máquina>#path/…`: `todir` vuelca dentro
+    // El directorio puede venir como `zfsm://<misma máquina>+path/…`: `todir` vuelca dentro
     // de la máquina del dataset, así que otra máquina es un error.
     std::string dirDestino;
     if (!rutaDeRanura(e, pet.uno("ruta"), destino.connection, dirDestino)) {
@@ -512,7 +512,7 @@ bool cmdFromDir(Estado& e, const LineaAnalizada& linea) {
 
     const B::ConnectionProfile* pSrc = pDst;
     ZfsmUrl origen = destino;
-    // El origen como `zfsm://maq#path/dir`: la URL ya dice de qué máquina viene, y con ella
+    // El origen como `zfsm://maq+path/dir`: la URL ya dice de qué máquina viene, y con ella
     // `--from` sobra. Si se dan las dos, tienen que nombrar la misma máquina.
     std::string dir;
     std::string maquinaDeLaRuta;

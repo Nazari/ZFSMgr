@@ -13,7 +13,7 @@ UrlCruda parteCruda(const std::string& absoluta) {
         }
         return v;
     };
-    const std::size_t almohadilla = resto.find('#');
+    const std::size_t almohadilla = resto.find(B::kSectionMark);
     if (almohadilla != std::string::npos) {
         u.haySeccion = true;
         const std::vector<std::string> partes =
@@ -48,7 +48,7 @@ bool absolutaCruda(const Estado& e, const std::string& textoEntrada, UrlCruda& o
         out = parteCruda(t);
         return true;
     }
-    if (!t.empty() && (t.front() == '@' || t.front() == '#')) {
+    if (!t.empty() && (t.front() == '@' || t.front() == B::kSectionMark)) {
         if (e.actual.connection.empty()) {
             err = T("t_falta_estar_ds", "hace falta estar en un dataset");
             return false;
@@ -64,7 +64,7 @@ bool absolutaCruda(const Estado& e, const std::string& textoEntrada, UrlCruda& o
     }
     std::string cuerpo = t;
     std::string cola;
-    const std::size_t almohadilla = cuerpo.find('#');
+    const std::size_t almohadilla = cuerpo.find(B::kSectionMark);
     if (almohadilla != std::string::npos) {
         cola = cuerpo.substr(almohadilla);
         cuerpo = cuerpo.substr(0, almohadilla);

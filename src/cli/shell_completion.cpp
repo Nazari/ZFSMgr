@@ -109,7 +109,7 @@ const std::vector<std::string>& propiedadesDe(Estado& e, const ZfsmUrl& donde) {
     return e.propsPorSitio.emplace(clave, std::move(nombres)).first->second;
 }
 
-// Los nombres que hay dentro de `#content[/ruta]`, para el tabulador.
+// Los nombres que hay dentro de `+content[/ruta]`, para el tabulador.
 //
 // Only NOMBRES: `ls -lA` trae permisos, dueño y fechas que aquí no pintan nada, y habría
 // que volver a partirlos. Los directorios salen con la barra puesta, que es lo que uno va
@@ -121,7 +121,7 @@ std::vector<std::string> nombresDeContenido(Estado& e, const ZfsmUrl& destino) {
     if (!p) {
         return out;
     }
-    // Vale para `#content` y para `#path`: la ruta sale de rutaDeFicheros y los nombres, del
+    // Vale para `+content` y para `+path`: la ruta sale de rutaDeFicheros y los nombres, del
     // agente. Antes era `ls -A -p` (o `Get-ChildItem`) por SSH: una shell para pulsar el
     // tabulador, y dos sintaxis que mantener.
     std::string base;
@@ -243,16 +243,16 @@ std::vector<std::string> completaEn(Estado& e, const std::string& linea, std::si
         return out;
     }
 
-    // --- Las SECCIONES: `#content`, `#properties`, `#permissions`, y lo que cuelga.
+    // --- Las SECCIONES: `+content`, `+properties`, `+permissions`, y lo que cuelga.
     //
-    // Van antes que la URL corriente porque el « # » no es un separador de URL: partiendo
+    // Van antes que la URL corriente porque el « + » no es un separador de URL: partiendo
     // por «/» y «@», `ls #con<tab>` preguntaba por los HIJOS del dataset —que se llaman
-    // «datos», no «#content»— y no ofrecía nada. Lo mismo dentro: `#content/Doc<tab>` se
+    // «datos», no «+content»— y no ofrecía nada. Lo mismo dentro: `+content/Doc<tab>` se
     // resolvía como si «Doc» fuera un dataset.
-    const std::size_t alm = parcial.find('#');
+    const std::size_t alm = parcial.find(B::kSectionMark);
     if (alm != std::string::npos) {
         const std::string prefijo = parcial.substr(0, alm);  // la URL de delante, si la hay
-        const std::string resto = parcial.substr(alm);       // desde el « # »
+        const std::string resto = parcial.substr(alm);       // desde el « + »
         ZfsmUrl sitio;
         std::string err;
         if (!resuelve(e, prefijo.empty() ? std::string(".") : prefijo, sitio, err)) {
@@ -262,18 +262,18 @@ std::vector<std::string> completaEn(Estado& e, const std::string& linea, std::si
         if (barra == std::string::npos) {
             // Todavía se está escribiendo el nombre de la sección. Solo se ofrecen donde
             // significan algo: en una conexión o en la raíz no hay contenido ni propiedades.
-            // En una máquina, `#path/`; en un dataset o una instantánea, las suyas. Las que
+            // En una máquina, `+path/`; en un dataset o una instantánea, las suyas. Las que
             // llevan algo detrás se ofrecen con la barra puesta, como un directorio:
-            // `#permissions` no lleva nada.
+            // `+permissions` no lleva nada.
             std::vector<std::string> out;
             std::vector<std::string> secciones;
             const Nodo n = nodoDe(sitio);
             if (n == Nodo::Conexion) {
-                secciones = {std::string("#") + B::zfsmSection::kPath + "/"};
+                secciones = {std::string(B::kSectionMarkStr) + B::zfsmSection::kPath + "/"};
             } else if (n == Nodo::Dataset || n == Nodo::Snapshot) {
-                secciones = {std::string("#") + B::zfsmSection::kContent + "/",
-                             std::string("#") + B::zfsmSection::kProperties + "/",
-                             std::string("#") + B::zfsmSection::kPermissions};
+                secciones = {std::string(B::kSectionMarkStr) + B::zfsmSection::kContent + "/",
+                             std::string(B::kSectionMarkStr) + B::zfsmSection::kProperties + "/",
+                             std::string(B::kSectionMarkStr) + B::zfsmSection::kPermissions};
             }
             for (const std::string& s : secciones) {
                 if (B::startsWith(s, resto)) {
@@ -285,12 +285,12 @@ std::vector<std::string> completaEn(Estado& e, const std::string& linea, std::si
         }
         const std::string seccion = B::toLowerAscii(resto.substr(1, barra - 1));
         const std::size_t ultima = resto.find_last_of('/');
-        const std::string yaEscrito = resto.substr(0, ultima + 1);  // «#content/» o «#content/a/»
+        const std::string yaEscrito = resto.substr(0, ultima + 1);  // «+content/» o «+content/a/»
         const std::string cola = resto.substr(ultima + 1);
         std::vector<std::string> candidatos;
         if (seccion == B::zfsmSection::kProperties) {
-            // `#properties/<nombre>`: una sola propiedad, y no hay más niveles.
-            if (yaEscrito != std::string("#") + B::zfsmSection::kProperties + "/") {
+            // `+properties/<nombre>`: una sola propiedad, y no hay más niveles.
+            if (yaEscrito != std::string(B::kSectionMarkStr) + B::zfsmSection::kProperties + "/") {
                 return {};
             }
             candidatos = propiedadesDe(e, sitio);
@@ -315,7 +315,7 @@ std::vector<std::string> completaEn(Estado& e, const std::string& linea, std::si
                 }
             }
         } else {
-            return {};  // `#permissions` no tiene hijos, y una sección desconocida tampoco
+            return {};  // `+permissions` no tiene hijos, y una sección desconocida tampoco
         }
         std::vector<std::string> out;
         for (const std::string& c : candidatos) {
@@ -323,10 +323,10 @@ std::vector<std::string> completaEn(Estado& e, const std::string& linea, std::si
                 out.push_back(prefijo + yaEscrito + c);
             }
         }
-        // Dentro de `#content`, un DIRECTORIO admite seguir bajando y un fichero no. La
+        // Dentro de `+content`, un DIRECTORIO admite seguir bajando y un fichero no. La
         // diferencia viene ya marcada con la barra final desde la máquina —`ls -p` en Unix,
         // `PSIsContainer` en Windows—, así que no hay que preguntarlo otra vez. En
-        // `#properties` no hay más niveles: una propiedad se cierra.
+        // `+properties` no hay más niveles: una propiedad se cierra.
         puedeSeguir = out.size() == 1 && !out.front().empty() && out.front().back() == '/';
         return out;
     }
@@ -359,7 +359,7 @@ std::vector<std::string> completaEn(Estado& e, const std::string& linea, std::si
             conPuntos = base + cola + "/";
         }
     }
-    // Dentro de `#path/…` o `#content/…`, un nombre suelto es un fichero de ese directorio,
+    // Dentro de `+path/…` o `+content/…`, un nombre suelto es un fichero de ese directorio,
     // no un dataset hijo: lo mismo que lee `resuelve`.
     if (esSeccionDeFicheros(sitio)) {
         std::vector<std::string> out;
@@ -391,7 +391,7 @@ std::vector<std::string> completaEn(Estado& e, const std::string& linea, std::si
     }
     // Lo escrito ya ES el único candidato —`cd local<tab>` en zfsm://—: no hay nada que
     // alargar y el tabulador no hacía nada. Se ofrece lo que puede seguir: «/» si hay hijos
-    // —una conexión siempre—, «@» si tiene instantáneas, y «#» donde hay secciones, en un
+    // —una conexión siempre—, «@» si tiene instantáneas, y «+» donde hay secciones, en un
     // dataset o una instantánea. Con uno solo se escribe; con varios se enseñan.
     if (out.size() == 1 && out.front() == parcial) {
         ZfsmUrl elegido;
@@ -414,11 +414,11 @@ std::vector<std::string> completaEn(Estado& e, const std::string& linea, std::si
                 sigue.push_back(parcial + "@");
             }
             if (n == Nodo::Dataset || n == Nodo::Snapshot) {
-                sigue.push_back(parcial + "#");
+                sigue.push_back(parcial + B::kSectionMarkStr);
             }
-            // Una máquina sigue con «/» (sus pools) o con `#path/` (sus ficheros).
+            // Una máquina sigue con «/» (sus pools) o con `+path/` (sus ficheros).
             if (n == Nodo::Conexion) {
-                sigue.push_back(parcial + "#" + B::zfsmSection::kPath + "/");
+                sigue.push_back(parcial + B::kSectionMarkStr + B::zfsmSection::kPath + "/");
             }
             if (!sigue.empty()) {
                 puedeSeguir = true;

@@ -63,7 +63,7 @@ public final class CopyPlan {
             return false;
         }
         for (char c : s.toCharArray()) {
-            if (Character.isWhitespace(c) || c == '\'' || c == '"' || c == '@' || c == '#') {
+            if (Character.isWhitespace(c) || c == '\'' || c == '"' || c == '@' || c == '#' || c == '+') {
                 return false;
             }
         }

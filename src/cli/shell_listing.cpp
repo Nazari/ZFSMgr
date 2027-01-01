@@ -1,5 +1,5 @@
 // Listing and navigation: connections, pools, datasets, properties, permissions and
-// file contents (`#content`, `#path`); `ls`, `cd` and the mounts they need.
+// file contents (`+content`, `+path`); `ls`, `cd` and the mounts they need.
 
 #include "shell_internal.h"
 
@@ -449,12 +449,12 @@ bool listaDataset(Estado& e, const ZfsmUrl& destino, bool recursivo) {
     return true;
 }
 
-// Las propiedades: `#properties`, y `#properties/<nombre>` para una sola.
+// Las propiedades: `+properties`, y `+properties/<nombre>` para una sola.
 bool listaPropiedades(Estado& e, const ZfsmUrl& destino, bool delPool) {
     const std::string objetivo = destino.zfsName();
     std::string out;
     // `get tank compr*`: la propiedad es un patrón. Se piden TODAS —una sola llamada— y se
-    // filtran aquí. (Por la URL, `#properties/compr*`, ya llega como filtro desde
+    // filtran aquí. (Por la URL, `+properties/compr*`, ya llega como filtro desde
     // ejecutaConPatrones; esto cubre el segundo argumento de `get`, que no pasa por ella.)
     // Con VARIOS destinos (`get tank/{a,b} compression`), el valor pelado de una sola
     // propiedad dejaría secciones sueltas «destino: valor». Se pide la tabla y se filtra por
@@ -515,7 +515,7 @@ bool listaPropiedades(Estado& e, const ZfsmUrl& destino, bool delPool) {
     return true;
 }
 
-// Los permisos delegados: `#permissions`, o la orden `allow` sin argumentos.
+// Los permisos delegados: `+permissions`, o la orden `allow` sin argumentos.
 //
 // `zfs allow` NO tiene salida tabulada: escribe un bloque para leer, con secciones y
 // entradas indentadas. Se analiza aquí para poder darlo en las tres formas, que es lo que
@@ -546,7 +546,7 @@ bool listaPermisos(Estado& e, const ZfsmUrl& destino) {
         std::fprintf(stderr,
                      TC("t_permisos_de_instantanea",
                         "un snapshot no tiene permisos delegados: son del dataset. "
-                        "Pruebe «ls #permissions --on %s»\n"),
+                        "Pruebe «ls +permissions --on %s»\n"),
                      B::formatZfsmUrl(deDataset).c_str());
         return false;
     }
@@ -688,7 +688,7 @@ bool cmdPermisos(Estado& e, const LineaAnalizada& linea, bool conceder) {
     return true;
 }
 
-// La ruta REAL que hay detrás de `#content`, que no es la del dataset.
+// La ruta REAL que hay detrás de `+content`, que no es la del dataset.
 //
 // Vive aparte de quien la lista porque hay dos que la necesitan: la orden `ls` y el
 // TABULADOR, que completa nombres de fichero sin enseñar nada. `callado` es para el
@@ -698,7 +698,7 @@ bool cmdPermisos(Estado& e, const LineaAnalizada& linea, bool conceder) {
 // La propiedad `mountpoint` dice dónde se montaría, no dónde está. Fiarse de ella daba dos
 // fallos, los dos peores que un error porque contestan algo creíble y ajeno:
 //   - Sin montar, la ruta de la propiedad puede existir y ser de OTRO: un entorno de
-//     arranque con `mountpoint=/` hacía que `cp …kali#content/etc/hostname` leyera el
+//     arranque con `mountpoint=/` hacía que `cp …kali+content/etc/hostname` leyera el
 //     /etc/hostname de la máquina, y que copiar HACIA él escribiera en el /etc de la máquina.
 //   - Montado en otro sitio —a mano, o por nosotros en un temporal—, la propiedad sigue
 //     diciendo `/`.
@@ -882,7 +882,7 @@ bool rutaDeContenido(Estado& e, const ZfsmUrl& destino, std::string& base, bool&
     // pool, que es de donde sale la letra.
     // ¿Está MONTADO? Un dataset sin montar conserva su `mountpoint`, y ese directorio
     // puede existir y tener cosas dentro que no son suyas: `fc16/user` dice
-    // `/Users/linarese` estando desmontado, así que `ls #content` enseñaba el /Users de la
+    // `/Users/linarese` estando desmontado, así que `ls +content` enseñaba el /Users de la
     // máquina como si fuera el contenido del dataset. Es peor que un error: es una lista
     // creíble y ajena.
     //
@@ -980,7 +980,7 @@ bool rutaDeContenido(Estado& e, const ZfsmUrl& destino, std::string& base, bool&
 }
 
 // =====================================================================================
-// --- Ficheros: `#content/…` dentro de un dataset y `#path/…` en la máquina.
+// --- Ficheros: `+content/…` dentro de un dataset y `+path/…` en la máquina.
 //
 // Las dos secciones nombran un sitio del sistema de ficheros. `ubicacionDe` es la única
 // puerta para saber qué hay ahí y a qué dataset pertenece: la usan `ls`, `cd`, `info` y la
@@ -1064,15 +1064,15 @@ ZfsmUrl urlDeDataset(const std::string& conexion, const std::string& dataset,
 // **Solo vale si ES el punto de montaje** (o la raíz de `.zfs/snapshot/<s>`), y la
 // traducción se enseña antes de actuar. Estar DENTRO de un dataset no basta y nunca se sube
 // al contenedor: `destroy` de un subdirectorio no puede acabar destruyendo el dataset. El
-// error da la alternativa con `#content`, que es como se nombra esa ruta dentro de él.
+// error da la alternativa con `+content`, que es como se nombra esa ruta dentro de él.
 //
-// Lo mismo vale para `#content/sub` escrito a mano: antes `destroy ds#content/fotos` se
+// Lo mismo vale para `+content/sub` escrito a mano: antes `destroy ds+content/fotos` se
 // leía como `destroy ds`, porque la sección no se miraba.
 bool equivaleADataset(Estado& e, ZfsmUrl& u, const std::string& comoSeEscribio) {
     const std::string escrito = comoSeEscribio.empty() ? textoDe(u) : comoSeEscribio;
     if (!esRutaSuelta(u)) {
         if (u.detail.empty()) {
-            u.section.clear();  // `ds#content` es la raíz del dataset: el dataset mismo
+            u.section.clear();  // `ds+content` es la raíz del dataset: el dataset mismo
             return true;
         }
         ZfsmUrl d = u;
@@ -1116,7 +1116,7 @@ bool equivaleADataset(Estado& e, ZfsmUrl& u, const std::string& comoSeEscribio) 
 }
 
 // Una ruta de la máquina escrita donde la orden espera una ruta: «/var/tmp» o
-// `zfsm://maq#path/var/tmp`. Con la URL, la máquina va dentro, y tiene que ser la misma en
+// `zfsm://maq+path/var/tmp`. Con la URL, la máquina va dentro, y tiene que ser la misma en
 // la que actúa la orden (`maquina`); vacía, se acepta cualquiera y se devuelve en
 // `conexion`. El texto plano se devuelve tal cual: es la ruta en la máquina de la orden.
 bool rutaDeRanura(Estado& e, const std::string& textoEntrada, const std::string& maquina,
@@ -1126,7 +1126,7 @@ bool rutaDeRanura(Estado& e, const std::string& textoEntrada, const std::string&
         *conexion = maquina;
     }
     if (!B::startsWith(B::toLowerAscii(texto), "zfsm://")
-        && (texto.empty() || texto.front() != '#')) {
+        && (texto.empty() || texto.front() != B::kSectionMark)) {
         ruta = texto;
         return true;
     }
@@ -1141,7 +1141,7 @@ bool rutaDeRanura(Estado& e, const std::string& textoEntrada, const std::string&
         std::fprintf(stderr,
                      TC("t_ranura_no_es_ruta",
                         "«%s» no es una ruta de la máquina: se escribe «/ruta» o "
-                        "«zfsm://<máquina>#path/ruta»\n"),
+                        "«zfsm://<máquina>+path/ruta»\n"),
                      texto.c_str());
         e.ultimoRc = 2;
         return false;
@@ -1264,9 +1264,9 @@ bool imprimeFicheros(Estado& e, const std::vector<B::json::Value>& entradas) {
     return true;
 }
 
-// `ls` de `#path/…` o de `#content/…`: el directorio, o la fila del fichero si es un
+// `ls` de `+path/…` o de `+content/…`: el directorio, o la fila del fichero si es un
 // fichero. Las dos secciones se listan igual —nombre, tipo, tamaño, permisos, dueño, grupo y
-// fecha—: antes `#content` daba solo las tres primeras y no sabía listar un fichero.
+// fecha—: antes `+content` daba solo las tres primeras y no sabía listar un fichero.
 bool listaFicheros(Estado& e, const ZfsmUrl& destino) {
     std::string ruta;
     if (!rutaDeFicheros(e, destino, ruta, /*callado=*/false)) {
@@ -1396,7 +1396,7 @@ bool cmdLs(Estado& e, const LineaAnalizada& linea) {
         case Nodo::Snapshot:
             // Una instantánea no tiene hijos; lo interesante es lo que hay dentro.
             std::fputs(TC("t_una_instan_e727ff",
-                          "un snapshot no tiene hijos: pruebe «ls #content» o «ls #properties»\n"),
+                          "un snapshot no tiene hijos: pruebe «ls +content» o «ls +properties»\n"),
                        stderr);
             return false;
     }
@@ -1474,7 +1474,7 @@ bool cmdCd(Estado& e, const LineaAnalizada& linea) {
         }
     }
     // Dentro de los ficheros, lo mismo que haría cualquier shell: que exista y que sea un
-    // directorio. Antes `cd zfsm://m#path/loquesea` se aceptaba sin mirar.
+    // directorio. Antes `cd zfsm://m+path/loquesea` se aceptaba sin mirar.
     if (esSeccionDeFicheros(destino)) {
         Ubicacion ub;
         if (!ubicacionDe(e, destino, ub)) {

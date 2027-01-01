@@ -13,12 +13,12 @@
 // intérprete es la clase de cosa que este proyecto ya ha pagado cara.
 //
 //     zfsm://maq/pool/ds                 un dataset entero
-//     zfsm://maq/pool/ds#content/sub     un subárbol suyo
-//     zfsm://maq#path/var/tmp/x          una ruta suelta de esa máquina
+//     zfsm://maq/pool/ds+content/sub     un subárbol suyo
+//     zfsm://maq+path/var/tmp/x          una ruta suelta de esa máquina
 //     /var/tmp/x                         atajo de la máquina local, como ya hace `todir`
 //
 // Lo que NO se admite se rechaza en vez de interpretarse: una sección que no sea `content`
-// ni `path`, un `#path` colgando de un dataset —ahí la ruta ya la da `#content`, y admitir
+// ni `path`, un `+path` colgando de un dataset —ahí la ruta ya la da `+content`, y admitir
 // las dos sería tener dos formas de decir lo mismo con distinto significado—, y cualquier
 // `..` en la subruta.
 namespace zfsmgr::base::copyspec {
@@ -38,12 +38,12 @@ struct End {
 
 enum class Failure {
     None_,
-    NoConnection,        // no se dijo de qué máquina
-    BadSection,          // una sección que no nombra ficheros
-    PathOnDataset,       // `#path` colgando de un dataset: ambiguo
-    NotAbsolute,         // una ruta suelta que no empieza por «/»
-    EscapesTree,         // un «..» en la subruta
-    Empty,               // no se dijo nada
+    NoConnection,   // no se dijo de qué máquina
+    BadSection,     // una sección que no nombra ficheros
+    PathOnDataset,  // `+path` colgando de un dataset: ambiguo
+    NotAbsolute,    // una ruta suelta que no empieza por «/»
+    EscapesTree,    // un «..» en la subruta
+    Empty,          // no se dijo nada
 };
 
 std::string labelOf(Failure f);
@@ -60,12 +60,12 @@ struct Reading {
 Reading readEnd(const std::string& texto, const ZfsmUrl& resuelta,
                 const std::string& conexionLocal);
 
-// --- `#path`: una ruta suelta de la máquina, para TODAS las órdenes, no solo `cp`.
+// --- `+path`: una ruta suelta de la máquina, para TODAS las órdenes, no solo `cp`.
 //
-// La ruta que nombra una URL `zfsm://maq#path/…`, en la sintaxis de la máquina:
-//   #path                 «/»        (en Windows, la lista de unidades)
-//   #path/etc/hosts       «/etc/hosts»
-//   #path/C:/Users        «C:/Users» (el primer tramo es una unidad de Windows)
+// La ruta que nombra una URL `zfsm://maq+path/…`, en la sintaxis de la máquina:
+//   +path                 «/»        (en Windows, la lista de unidades)
+//   +path/etc/hosts       «/etc/hosts»
+//   +path/C:/Users        «C:/Users» (el primer tramo es una unidad de Windows)
 // Falla con PathOnDataset si cuelga de un dataset, EscapesTree con un «..», y
 // NoConnection sin máquina. NO comprueba que la sección sea «path»: eso es de quien llama.
 struct LoosePath {
@@ -76,8 +76,8 @@ struct LoosePath {
 };
 LoosePath loosePathOf(const ZfsmUrl& url);
 
-// Al revés: la URL `#path` de una ruta absoluta de la máquina. «C:\x» y «C:/x» dan
-// {"C:","x"}; «/» da `#path` sin detalle.
+// Al revés: la URL `+path` de una ruta absoluta de la máquina. «C:\x» y «C:/x» dan
+// {"C:","x"}; «/» da `+path` sin detalle.
 ZfsmUrl urlOfLoosePath(const std::string& connection, const std::string& absolute);
 
 // ¿Es «C:» —una letra y dos puntos—, la unidad de Windows con la que empieza una ruta?

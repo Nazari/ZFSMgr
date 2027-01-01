@@ -510,7 +510,7 @@ bool esFicheroEn(Estado& e, const ZfsmUrl& u, const std::string& ruta) {
     std::vector<L::DirectoryEntry> entradas;
     std::string errJson;
     // `pathContents` y no `directoryContents`: este último se queda dentro de los montajes de
-    // ZFS, y un extremo `#path` puede estar en cualquier sitio. Con él, un fichero suelto
+    // ZFS, y un extremo `+path` puede estar en cualquier sitio. Con él, un fichero suelto
     // fuera de ZFS se tomaba por directorio.
     if (!agente(e, u, PET::pathContents(padre), out)
         || !L::directoryContents(out, entradas, errJson)) {

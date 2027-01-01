@@ -1099,7 +1099,7 @@ public final class MachinesPage extends JPanel {
         List<Map<String, Object>> es = files.get(listKey);
         if (es == null) {
             w.add(left(Ui.muted(L("Reading the directory…", "Leyendo el directorio…"))));
-            if (inFlight.add("files " + listKey)) store.forMachine(machine).request("ls " + url(machine, dataset) + "#content" + (rel.isEmpty() ? "" : "/" + rel), r -> {
+            if (inFlight.add("files " + listKey)) store.forMachine(machine).request("ls " + url(machine, dataset) + "+content" + (rel.isEmpty() ? "" : "/" + rel), r -> {
                 inFlight.remove("files " + listKey);
                 List<Map<String, Object>> got = new ArrayList<>(Json.objects(Json.firstObject(r.out()), "entries"));
                 if (!r.ok() && got.isEmpty()) {
@@ -1202,7 +1202,7 @@ public final class MachinesPage extends JPanel {
             return true;
         }
         if (propsAsked.add(key)) {
-            store.forMachine(machine).request("ls " + url(machine, dataset) + "#properties", r -> {
+            store.forMachine(machine).request("ls " + url(machine, dataset) + "+properties", r -> {
                 propsAsked.remove(key);
                 props.put(key, Json.objects(Json.firstObject(r.out()), "properties"));
                 showDetail();
@@ -1351,8 +1351,8 @@ public final class MachinesPage extends JPanel {
                 if (d.isEmpty()) {
                     return;
                 }
-                // The source as a URL with its machine: zfsm://<machine>#path/<directory>.
-                String line = "fromdir " + Ui.quoted("zfsm://" + chosenId(from) + "#path" + (d.startsWith("/") ? d : "/" + d));
+                // The source as a URL with its machine: zfsm://<machine>+path/<directory>.
+                String line = "fromdir " + Ui.quoted("zfsm://" + chosenId(from) + "+path" + (d.startsWith("/") ? d : "/" + d));
                 if (!sub.getText().trim().isEmpty()) {
                     line += " --subdir " + Ui.quoted(sub.getText().trim());
                 }

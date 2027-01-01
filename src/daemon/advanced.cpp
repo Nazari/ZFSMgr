@@ -2691,7 +2691,7 @@ int runMutateAdvancedFromDir(const std::vector<std::string>& params) {
     return runExecStreaming("tar", {"--acls", "--xattrs", "-xpf", "-", "-C", dst});
 }
 
-// --mutate-remove-content <dataset> <mountpoint> <rel> <0|1>: `destroy ds#content/<rel>`.
+// --mutate-remove-content <dataset> <mountpoint> <rel> <0|1>: `destroy ds+content/<rel>`.
 //
 // Deleting as root, so nothing is taken on the client's word: `rel` passes the same rule the
 // client applies (no root, no `..`, nothing under `.zfs`), `mountpoint` must be where
