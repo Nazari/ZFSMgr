@@ -1,120 +1,79 @@
-# Daemonización de comandos ZFS/ZPool
+# Cómo habla el cliente con el daemon
 
-## Contexto
+## La regla
 
-ZFSMgr tiene tres mecanismos para ejecutar comandos en el host remoto:
+Ningún cliente (el CLI, y la interfaz, que ejecuta órdenes del CLI) opera sobre una máquina
+sin su daemon (`zfsmgr-agent`, que corre como root). Cada operación es una **petición tipada**:
+un verbo del agente (`--dump-*` para leer, `--mutate-*` para cambiar, y unos pocos más) con sus
+argumentos. SSH es el **transporte**, no un intérprete: lleva el túnel hasta el daemon, y se usa
+para instalarlo (`install-daemon`), traer su material TLS y copiar la clave (`authorize-key`).
 
-- **SSH directo**: Se abre una sesión SSH y se ejecuta el comando en el shell remoto.
-- **SSH → daemon CLI** (`daemonReadApiOk`): Se ejecuta `/usr/local/libexec/zfsmgr-agent --dump-*` vía SSH cuando el daemon está instalado, activo, es un binario nativo y su versión de API coincide. El daemon corre como root, por lo que no requiere `sudo` ni variaciones de PATH.
-- **daemon-rpc mTLS sobre túnel SSH**: `runSsh` intercepta llamadas a `/usr/local/libexec/zfsmgr-agent --dump-*`, `--health`, `--heartbeat` y `--mutate-*`, abre/reutiliza un túnel `ssh -L` hacia `127.0.0.1:<AGENT_PORT>` del remoto y habla JSON-line con el daemon residente usando mTLS. Si falla, aplica backoff corto y cae al camino SSH clásico cuando existe fallback.
+Excepciones que siguen ejecutando órdenes por SSH, a día de hoy:
 
-Las transferencias async (`--zfs-send-to-peer-async`, `--zfs-recv-listen`) usan el mismo canal RPC cuando ambos extremos tienen daemon compatible. Las lecturas simples también pueden usarlo; por tanto la ausencia de daemon-rpc no debe romper funcionalidad, pero sí reduce rendimiento y aislamiento respecto al shell remoto.
+- `holds` lee con `zfs holds -H` (con sudo) por SSH (`src/cli/shell_inspect.cpp`).
+- `fromdir`, cuando la copia del árbol entre daemons no es posible, sigue por una tubería
+  `tar` por SSH que solo pide daemon en el destino (`src/cli/shell_advanced.cpp`).
+- Comprobaciones del arranque y de la conexión: si sudo eleva (`id -u`), con qué dirección ve
+  el origen a este equipo (`echo $SSH_CLIENT`), `probe`.
 
-## TLS, trust-store y backoff
+## Los dos caminos
 
-El material TLS por conexión se persiste en `trust-store.json`, cifrado con el password maestro. Al instalar o actualizar el daemon, ZFSMgr:
+Los dos validan el certificado del daemon por **fijación** (no por CA) y se autentican con
+certificado de cliente (mTLS). El punto de entrada es `ejecutarAgente` (`src/cli/session.cpp`).
 
-- lee `server.crt`, `client.crt`, `client.key` y el puerto del daemon,
-- persiste ese material en el trust-store local,
-- elimina `client.key` del remoto cuando ya está cacheada localmente,
-- limpia túneles RPC y cache TLS en memoria.
+- **Esta máquina** (conexión LOCAL): `runLocalAgentRpc` (`src/base/transportrpc.h`) conecta
+  por TLS al puerto del daemon (47653 por omisión) en la dirección que dice su `agent.conf`
+  (`127.0.0.1` si escucha en un comodín). El material TLS se lee de `/etc/zfsmgr/tls/`, que es
+  de root —puede pedir elevar— y se guarda en memoria cinco minutos
+  (`ensureLocalDaemonTlsMaterial`).
+- **Otra máquina** (conexión SSH): `tryAgentRpcOverSsh` abre, o reutiliza, un túnel `ssh -L`
+  hacia `127.0.0.1:<puerto>` del remoto y habla con el daemon una línea JSON por petición. El
+  material TLS de cada conexión está en `trust-store.json` (ver abajo). Si algo falla, el
+  motivo queda anotado (`retryReasonByConnKey`) y se espera un poco antes de reintentar; el
+  mensaje al usuario lo incluye (falta TLS, máquina apagada, daemon no instalado…).
+  **Una mutación que llegó al daemon y no tuvo respuesta devuelve rc=124 y no se repite**:
+  repetirla sería ejecutar dos veces algo destructivo.
 
-Cuando el handshake mTLS falla por certificado/clave/peer, ZFSMgr no exige una desinstalación manual agresiva:
+No hay camino de vuelta a `zfs`/`zpool` en crudo: si el daemon no contesta, la orden falla con
+el motivo.
 
-- guarda el motivo del fallo y activa un backoff corto para no repetir handshakes costosos en bucle,
-- muestra el backoff en el nodo de conexión,
-- marca el daemon como `Needs attention` con motivo de TLS desincronizado,
-- al finalizar el refresh dispara el flujo automático de instalar/actualizar daemon en modo no interactivo,
-- tras el despliegue, recachea TLS y vuelve a intentar RPC.
+## El material TLS
 
-Si el refresco suave no basta, el fallback SSH clásico mantiene la operación disponible mientras el usuario revisa permisos, conectividad o instalación remota.
+Al instalar el daemon (`install-daemon`, o `install-daemon-local` desde los instaladores) se
+generan en la máquina `server.crt`/`server.key`, el certificado de cliente `client.crt`/
+`client.key` y el de traer `puller.crt`/`puller.key` (ver
+[diseno_y_funcionamiento_gsa.md](./diseno_y_funcionamiento_gsa.md), «Credencial limitada»), en
+`/etc/zfsmgr/tls/` (`C:\ProgramData\ZFSMgr\agent\tls\` en Windows). El cliente trae el del
+servidor, el de cliente y su clave, y los guarda en `trust-store.json`, con la clave privada
+cifrada bajo la clave de datos (la que abren la contraseña maestra o una llave FIDO2). En una
+red (`network seed`/`join`, ver [diseno_red_unica.md](./diseno_red_unica.md)) ese material va
+también en el documento de la red.
 
-## Patrón `--dump-*`
+## En el daemon: una tabla de verbos
 
-Los handlers de lectura en el daemon siguen el patrón:
+- **`src/daemon/verbs.cpp`** es LA tabla de verbos (`TablaDeVerbos`, con `t.pon({"--verbo"},
+  manejador)`): la misma para las dos puertas del agente, la RPC y la línea de órdenes
+  (`zfsmgr-agent --dump-…`). Cada manejador recibe una `Peticion` (`cmd`, `params`, `argv0`),
+  comprueba sus argumentos —uso incorrecto: rc=2 con el código `usage`— y ejecuta `zfs`/
+  `zpool` con un argv, nunca con un shell (`runExecCapture`). Los fallos van como códigos
+  (`ponCodigo`, catálogo `base/agentmsg`) para que el cliente los diga en su idioma.
+- Unos pocos verbos los contesta el propio servidor porque necesitan su estado: la tabla
+  `kDaemonVerbs` de `handleRpcRequest` (`src/daemon/serve.cpp`): `--health`, `--heartbeat`,
+  `--dump-daemon-log`, `--wait-for-event`, los de trabajos y envíos asíncronos
+  ([daemon2daemon.md](./daemon2daemon.md)), los de presencia (abajo) y los de la red
+  (`--net-get`, `--net-put`, `--net-offer`).
+- Las lecturas pasan por una caché corta (`runThroughCache`), y una mutación correcta invalida
+  lo que toca.
+- `--health` publica `CAPS=` (qué sabe hacer) además de la versión: para decidir si una función
+  está disponible se pregunta por la capacidad, no por la versión.
 
-```cpp
-if (cmd == "--dump-zfs-foo") {
-    if (params.size() < N) {
-        r.rc = 2;
-        r.err = std::string("usage: ") + argv0 + " --dump-zfs-foo <arg1> ...\n";
-        return r;
-    }
-    return runExecCapture("zfs", {"foo", params[0], ...});
-}
-```
-
-Se añaden en `executeAgentCommandCapture()` en `src/daemon_main.cpp`. `runExecCapture` captura stdout, stderr y rc del proceso hijo.
-
-La GUI selecciona la ruta con:
-
-```cpp
-const bool daemonReadApiOk = !isWindowsConnection(p)
-    && connIdx >= 0 && connIdx < static_cast<int>(m_states.size())
-    && m_states[connIdx].daemonInstalled
-    && m_states[connIdx].daemonActive
-    && m_states[connIdx].daemonNativeBinary
-    && m_states[connIdx].daemonApiVersion.trimmed()
-           == agentversion::expectedApiVersion().trimmed();
-
-const QString cmd = daemonReadApiOk
-    ? QStringLiteral("/usr/local/libexec/zfsmgr-agent --dump-zfs-foo %1").arg(arg)
-    : withSudo(p, mwhelpers::withUnixSearchPathCommand(
-          QStringLiteral("zfs foo %1").arg(arg)));
-```
-
-Aunque el comando seleccionado sea el binario remoto, `runSsh` puede convertirlo internamente en daemon-rpc mTLS. Si ese canal falla, se ejecuta el comando por SSH como fallback.
-
-## Inventario: estado de daemonización
-
-### Ya daemonizados (daemon handler + GUI condicional)
-
-| Comando | Handler daemon | Archivo GUI |
-|---|---|---|
-| `zpool list -j` | `--dump-zpool-list` | `mainwindow_refresh.cpp` |
-| `zfs mount -j` | `--dump-zfs-mount` | `mainwindow_refresh.cpp` |
-| `zpool import; zpool import -s` | `--dump-zpool-import-probe` | `mainwindow_refresh.cpp` |
-| `zpool get guid <pool>` | `--dump-zpool-guid` | `mainwindow_refresh.cpp` |
-| `zpool status -v <pool>` | `--dump-zpool-status` | `mainwindow_refresh.cpp` |
-| `zpool status -P <pool>` | `--dump-zpool-status-p` | `mainwindow_refresh.cpp` |
-| `zpool history <pool>` | `--dump-zpool-history` | `mainwindow_pools.cpp` |
-| `zpool get all <pool>` | `--dump-zpool-get-all` | `mainwindow_pools.cpp` |
-| `zfs list ... -r` | `--dump-zfs-list-all` | `mainwindow_refresh.cpp` |
-| `zfs get -j all <dataset>` | `--dump-zfs-get-all` | `mainwindow_dataset_props.cpp` |
-| `zfs get -j <props> <dataset>` | `--dump-zfs-get-json` | varios |
-| `zfs get -H -o value <prop> <dataset>` | `--dump-zfs-get-prop` | varios |
-| `zfs diff <snap1> <snap2>` | `--dump-zfs-diff` | `mainwindow_transfer.cpp` |
-| `zfs allow <dataset>` | `--dump-zfs-allow` | `mainwindow_permissions.cpp` |
-
-### Fuera de alcance (SSH por diseño)
-
-| Comando | Razón |
-|---|---|
-| `zfs send / zfs recv` | Stream binario; requiere pipe SSH. Transferencias daemon-a-daemon usan `--zfs-send-to-peer[-async]` (ver `docs/daemon2daemon.md`). |
-| Scripts compuestos (From Dir / To Dir) | Mezclan tar, rm, zfs mount en un solo script de shell; requerirían un RPC dedicado. |
-
-## Handlers añadidos en este sprint
-
-### `--dump-zfs-diff <snap1> <snap2>`
-
-Ejecuta `zfs diff snap1 snap2`. Salida: líneas tab-separadas con carácter de operación (`+`, `-`, `M`, `R`) y ruta(s). Misma salida que el comando directo; el parseo en `actionDiffSnapshot()` no cambia.
-
-### `--dump-zfs-allow <dataset>`
-
-Ejecuta `zfs allow dataset`. Salida: texto estructurado por secciones (local, descendant, create time, permission sets). Misma salida que el comando directo; el parseo en `parsePermissionsOutput()` no cambia.
-
-## Compatibilidad hacia atrás
-
-- Si `daemonReadApiOk == false` (daemon inactivo, versión distinta, o Windows), la GUI cae al path SSH clásico sin cambio de comportamiento.
-- Si `daemonReadApiOk == true` pero daemon-rpc falla por TLS/socket, se aplica backoff, se registra el motivo, se intenta refresh suave del daemon/TLS y se conserva fallback SSH.
-- No hay bump de `kApiVersion`. Los handlers son aditivos.
-- Un daemon antiguo que no tenga `--dump-zfs-diff` o `--dump-zfs-allow` nunca será seleccionado por la GUI (el check de versión de API lo impide) mientras el daemon se actualice al desplegarse la nueva versión.
+Cómo añadir un verbo y la orden que lo usa: [adding_a_command.md](./adding_a_command.md).
 
 ## Presencia: quién tiene ZFSMgr abierto
 
 Cada sesión interactiva —la interfaz, o el intérprete del CLI en un terminal— se anuncia a los
-daemons de todas las máquinas a las que llega, para que otra sesión sepa que no está sola. Tres
-verbos que contesta el propio daemon (no pasan por la caché ni por la tabla de verbos):
+daemons de todas las máquinas a las que llega, para que otra sesión sepa que no está sola. Los
+contesta el propio daemon (no pasan por la caché ni por la tabla de verbos):
 
 | Verbo | Argumentos | Qué hace |
 |---|---|---|

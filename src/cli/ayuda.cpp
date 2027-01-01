@@ -266,6 +266,8 @@ const std::map<std::string, std::vector<Ejemplo>> kEjemplos = {
        {"t_ej_ls_6", "una sola propiedad"}},
       {"ls +permissions",
        {"t_ej_ls_7", "los permisos delegados"}},
+      {"ls tank/datos#base",
+       {"t_ej_ls_bookmark", "el detalle de un bookmark"}},
       {"ls --on zfsm://nas/tank",
        {"t_ej_ls_8", "el listado de otra máquina"}},
       {"ls zfsm://casa/tank+properties --pool",
@@ -290,6 +292,8 @@ const std::map<std::string, std::vector<Ejemplo>> kEjemplos = {
        {"t_ej_create_3", "un snapshot del dataset actual"}},
       {"create @ayer -r",
        {"t_ej_create_4", "y de todos sus descendientes"}},
+      {"create #base --on tank/datos@ayer",
+       {"t_ej_create_bookmark", "un bookmark de ese snapshot"}},
       {"create tank sda sdb",
        {"t_ej_create_5", "un pool sobre dos discos"}},
       {"create /nas/tank /dev/sda /dev/sdb",
@@ -327,6 +331,10 @@ const std::map<std::string, std::vector<Ejemplo>> kEjemplos = {
        {"t_ej_destroy_4", "y además los clones que dependan de ellos"}},
       {"destroy tank/pruebas -f",
        {"t_ej_destroy_5", "aunque esté montado"}},
+      {"destroy tank/pruebas -r -n",
+       {"t_ej_destroy_n", "ensayo: qué se llevaría, sin borrar nada"}},
+      {"destroy tank/datos#base",
+       {"t_ej_destroy_bookmark", "un bookmark: el dataset y sus snapshots no se tocan"}},
       {"destroy +content/viejo.log",
        {"t_ej_destroy_6", "un fichero del dataset donde estás"}},
       {"destroy -r tank/pruebas+content/tmp",
@@ -623,7 +631,7 @@ const std::map<std::string, std::vector<Ejemplo>> kEjemplos = {
      }},
     {"clear",
      {
-      {"clear tank",
+      {"clear --on tank",
        {"t_ej_clear_1", "pone a cero los errores del pool"}},
       {"clear sda --on tank",
        {"t_ej_clear_2", "solo los de ese vdev"}},
@@ -714,7 +722,7 @@ const std::map<std::string, std::vector<Ejemplo>> kEjemplos = {
       {"rsync zfsm://nas+path/srv/espejo --on zfsm://casa+path/var/www",
        {"t_ej_rsync_7", "entre rutas sueltas de dos máquinas, fuera de ZFS"}},
       {"rsync zfsm://casa/tank/copia --on zfsm://casa/tank/datos+content/{fotos,docs}",
-       {"t_ej_rsync_7", "dos subárboles al mismo destino"}},
+       {"t_ej_rsync_8", "dos subárboles al mismo destino"}},
      }},
     {"cp",
      {
@@ -744,7 +752,7 @@ const std::map<std::string, std::vector<Ejemplo>> kEjemplos = {
       {"breakdown --list --depth 2",
        {"t_ej_breakdown_list2", "también los de dentro, un nivel más"}},
       {"breakdown --list -r",
-       {"t_ej_breakdown_list3", "todos los niveles, como el diálogo de la interfaz gráfica"}},
+       {"t_ej_breakdown_list4", "todos los niveles"}},
      }},
     {"assemble",
      {
@@ -787,6 +795,10 @@ const std::map<std::string, std::vector<Ejemplo>> kEjemplos = {
        {"t_ej_send_3", "elige cuál se manda"}},
       {"send zfsm://nas/tank/copia --base @ayer",
        {"t_ej_send_4", "solo lo que cambió desde ahí: nivelar"}},
+      {"send zfsm://nas/tank/copia --base #base",
+       {"t_ej_send_bookmark", "lo mismo desde un bookmark, aunque @ayer ya no exista"}},
+      {"send zfsm://nas/tank/copia --level -n",
+       {"t_ej_send_n", "ensayo: cuánto mandaría, sin lanzar nada"}},
       {"send zfsm://casa/tank/copia --wait",
        {"t_ej_send_5", "espera aquí en vez de devolver el trabajo"}},
       {"send zfsm://nas/tank/copia -R -w",
@@ -821,7 +833,7 @@ const std::map<std::string, std::vector<Ejemplo>> kEjemplos = {
       {"jobs --done --failed",
        {"t_ej_jobs_5", "los que acabaron, bien o mal"}},
       {"jobs --cancelled",
-       {"t_ej_jobs_6", "los que alguien canceló"}},
+       {"t_ej_jobs_8", "los que alguien canceló"}},
      }},
     {"job",
      {
@@ -989,7 +1001,7 @@ const std::vector<Orden> kOrdenes = {
     {"pwd", {"t_navegaci_n_60cb06", "Navegación"}, {"", ""}, {"t_la_url_act_1bd7d8", "La URL actual."}, {}, {}},
     {"ls", {"t_navegaci_n_60cb06", "Navegación"}, {"t_destino_132a32", "[destino]"},
      {"t_lista_lo_q_661d7f", "Lista lo que hay. En la raíz las conexiones, en una conexión los pools, en un dataset "
-     "sus hijos y snapshots."},
+     "sus hijos, snapshots y bookmarks."},
      {{{"t_content_ru_7a5f3d", "+content[/ruta]"}, {"t_los_ficher_2b8359", "Los ficheros de dentro."}},
       {{"t_path_ruta", "+path[/ruta]"},
        {"t_path_ruta_q", "En una máquina: cualquier ruta suya, dentro o fuera de ZFS."}},
@@ -1007,29 +1019,32 @@ const std::vector<Orden> kOrdenes = {
       {"t_ls_estado", "La columna ESTADO contesta lo mismo para las dos clases de cosa: «mounted» o "
       "«unmounted» para un dataset, y para un volumen si su dispositivo está expuesto —«device» o "
       "«no-device»—. Un «?» es que el agente de esa máquina es anterior a esto y no sabe decirlo."},
+      {"t_ls_bookmarks", "Los bookmarks salen detrás de los snapshots, de tipo «bookmark» y sin "
+      "tamaño: no guardan datos, solo marcan un snapshot. «ls tank/datos#marca» da su detalle, "
+      "como «info»."},
       {"t_en_windows_42a2d3", "En Windows el contenido no está donde dice el «mountpoint»: el pool se monta en una "
       "letra de unidad y los descendientes heredan la del POOL. Se traduce solo."}},
      Objetivo::Cualquiera,
      {}},
-    {"info", {"t_navegaci_n_60cb06", "Navegación"}, {"t_destino_132a32", "[destino]"}, {"t_info_res3", "El detalle de lo que se nombre: una conexión (con su daemon), un pool —también uno sin importar, con sus dispositivos—, un dataset, un snapshot o un fichero (`+content`, `+path`) y el dataset al que pertenece."}, {}, {},
+    {"info", {"t_navegaci_n_60cb06", "Navegación"}, {"t_destino_132a32", "[destino]"}, {"t_info_res4", "El detalle de lo que se nombre: una conexión (con su daemon), un pool —también uno sin importar, con sus dispositivos—, un dataset, un snapshot, un bookmark o un fichero (`+content`, `+path`) y el dataset al que pertenece."}, {}, {},
      Objetivo::Cualquiera, {}},
 
     // --- Conexiones
-    {"create", {"t_grupo_crear", "Crear y destruir, en cualquier nivel"}, {"t_create_uso2", "<nombre>|@<nombre> …"},
-     {"t_create_res2", "Crea un nodo DONDE ESTÁS: en la raíz una conexión, en una conexión un pool, en un "
-     "dataset un hijo, y con « @ » delante un snapshot."},
+    {"create", {"t_grupo_crear", "Crear y destruir, en cualquier nivel"}, {"t_create_uso3", "<nombre>|@<nombre>|#<nombre> …"},
+     {"t_create_res3", "Crea un nodo DONDE ESTÁS: en la raíz una conexión, en una conexión un pool, en un "
+     "dataset un hijo, con « @ » delante un snapshot y con « # » un bookmark."},
      {{{"t_name_type__f51f24", "--name <n> / --type <LOCAL|SSH> / --os <s>"}, {"t_conexi_n_n_42c7eb", "Conexión: nombre visible, LOCAL o SSH, sistema."}},
       {{"t_host_port__2ddcc9", "--host <h> / --port <n> / --user <u> / --key <ruta>"}, {"t_conexi_n_c_c0e9ec", "Conexión: cómo se llega a la máquina."}},
       {{"t_sudo_d34723", "--sudo"}, {"t_conexi_n_l_0e9498", "Conexión: la máquina necesita elevar."}},
       {{"t_family_forma", "--family <auto|ipv4|ipv6>"}, {"t_family_q", "Conexión: qué direcciones prueba ssh."}},
-      {{"t_password_f_33329f", "--password-fd <n>"}, {"t_conexi_n_l_ffa8ae", "Conexión: la contraseña, por descriptor."}},
+      {{"t_password_f_33329f", "--password-fd <n>"}, {"t_create_pfd_q", "Conexión: la contraseña, por descriptor. Dataset cifrado con frase: la frase."}},
       {{"t_dispositiv_538150", "<dispositivo>..."}, {"t_pool_en_cu_472c48", "Pool: en cuáles se crea. SE ESCRIBEN."}},
       {{"t_o_p_v_o_p__3f8555", "-o p=v / -O p=v / --mountpoint <ruta>"}, {"t_pool_propi_383914", "Pool: propiedades y punto de montaje."}},
       {{"t_f_0abbcb", "-f"}, {"t_pool_fuerz_68fe4a", "Pool: fuerza aunque parezcan en uso."}},
       {{"t_create_opts_as", "--opts-as <zfsm://conexión/pool>"}, {"t_create_opts_as_q", "Pool: con las mismas opciones que ese otro pool."}},
       {{"t_prop_valor_4ef240", "prop=valor"}, {"t_dataset_pr_545aca", "Dataset: propiedades del hijo."}},
       {{"t_create_arroba", "@<nombre>"}, {"t_create_arroba_q", "Snapshot del dataset donde está."}},
-      {{"t_create_almohadilla", "#<nombre>"}, {"t_create_almohadilla_q", "Bookmark del snapshot donde está (o de otro bookmark): guarda su sitio, no sus datos, y sirve de base para «send --base #<nombre>»."}},
+      {{"t_create_almohadilla", "#<nombre>"}, {"t_create_almohadilla_q2", "Bookmark del snapshot donde está, o del que se nombre con --on (también de otro bookmark): guarda su sitio, no sus datos, y sirve de base para «send --base #<nombre>»."}},
       {{"t_r_90cdb7", "-r"}, {"t_tambi_n_de_5714fd", "Snapshot: también de los descendientes."}}},
      {{"t_la_contras_46d37f", "La contraseña NUNCA se pasa por argumento: iría en argv y se vería en `ps` para "
       "cualquier usuario de la máquina. O se teclea, o entra por un descriptor."},
@@ -1048,7 +1063,14 @@ const std::vector<Orden> kOrdenes = {
       "(«-o ashift=9») gana a lo copiado."},
       {"t_create_arroba_det", "Un nombre con « @ » delante crea un snapshot y no un hijo: `create @ayer` "
       "sobre `tank/datos` deja `tank/datos@ayer`. Es el mismo marcador que distingue un "
-      "snapshot en la URL, así que no hay una regla nueva que recordar."}},
+      "snapshot en la URL, así que no hay una regla nueva que recordar."},
+      {"t_create_bookmark_det", "Con « # » delante, un bookmark del mismo dataset: `create #base` estando "
+      "en `tank/datos@ayer` deja `tank/datos#base`. Desde un dataset no hay nada que marcar: hace "
+      "falta estar en el snapshot o nombrarlo con --on. El nombre admite letras, dígitos, «-_.:» y "
+      "espacio, y no vale ninguna bandera."},
+      {"t_create_frase_det", "Un dataset con encryption (on o aes-…) y keyformat=passphrase (y keylocation=prompt, o sin ella) pide "
+      "la frase dos veces sin eco, o la lee de --password-fd. Nunca va por argumento: el daemon se "
+      "la da a `zfs create` por una tubería."}},
      // `create` vale en TODOS los niveles —raíz, conexión, dataset— y decide por dónde se
      // está. Declarando `Dataset`, el preámbulo exigía estar en uno y crear un pool desde
      // el intérprete era imposible: `create <pool> <disco>` en una conexión moría con
@@ -1072,7 +1094,11 @@ const std::vector<Orden> kOrdenes = {
       "POOL es `zpool destroy` — `zfs destroy` sobre el dataset raíz de un pool no "
       "funciona—. En un dataset, snapshot o bookmark, `zfs destroy` (un bookmark sin banderas). En `+content/<ruta>` borra ESE "
       "fichero, o con -r ese directorio; nunca la raíz del dataset, nada bajo .zfs ni de un "
-      "snapshot, y no entra en un dataset hijo montado dentro."}},
+      "snapshot, y no entra en un dataset hijo montado dentro."},
+      {"t_destroy_ensayo_det", "«-n» es un ensayo, también con -y: no pregunta ni borra nada, y enseña "
+      "con `zfs destroy -nv` lo que se llevaría. Solo con un dataset o un snapshot; sobre un pool, "
+      "una conexión, un fichero o un bookmark se rechaza sin tocar nada. Las demás banderas del "
+      "mandato original (-v, -p, -d) llegan tal cual a `zfs destroy`."}},
      // Lo mismo que `create`: en una conexión la quita, en la raíz de un pool destruye el
      // pool, y en un dataset o una instantánea es `zfs destroy` —lo que dice el párrafo de
      // aquí arriba—. Pidiendo un dataset no se llegaba nunca a las dos primeras.
@@ -1124,8 +1150,9 @@ const std::vector<Orden> kOrdenes = {
        {"t_edit_addresses_q", "Todas las direcciones de la máquina, en orden: cada ordenador usa la primera que le responde."}},
       {{"t_edit_keep_pw", "--keep-password"},
        {"t_edit_keep_pw_q", "No pregunta la contraseña: conserva la guardada."}}},
-     {{"t_edit_det_local", "Sobre la conexión LOCAL, esto es lo que cambia las credenciales de sudo de "
-       "esta máquina: «edit local --user <u> --password». Se comprueban al vuelo —si no "
+     {{"t_edit_det_local2", "Sobre la conexión de tipo LOCAL —la de este ordenador, que se llama como "
+       "él—, esto es lo que cambia las credenciales de sudo de esta máquina: «edit <este-ordenador> "
+       "--user <u> --password». Se comprueban al vuelo —si no "
        "elevan, se dice— y se refresca lo que la sesión tenía recordado, incluido el "
        "material TLS que se leyó elevando con la contraseña anterior. Sin eso, el cambio "
        "parecía no surtir efecto hasta salir y volver a entrar."}},
@@ -1213,7 +1240,7 @@ const std::vector<Orden> kOrdenes = {
     {"unload-key", {"t_dataset_105268", "Datasets"}, {"", ""}, {"t_descarga_l_d86fbd", "Descarga la clave de cifrado."}, {}, {},
      Objetivo::Dataset, {}},
     {"schedule", {"t_grupo_snapshots", "Snapshots"},
-     {"t_sch_uso3", "[--daily <n>] [--recursive] [--to <zfsm://con/pool/ds>] [--level] [--off|--clear] | run [--wait] | status [-a | <conexión>]"},
+     {"t_sch_uso4", "[--daily <n>] [--recursive] [--to <zfsm://con/pool/ds>] [--level] [--origin <zfsm://con/pool/ds>] [--off|--clear] | --pullers | --release-puller <etiqueta> | run [--wait] | status [-a | <conexión>]"},
      {"t_sch_res", "La programación de snapshots del dataset. Sin opciones, la enseña."},
      {{{"t_sch_ret", "--hourly <n> / --daily <n> / --weekly <n> / --monthly <n> / --yearly <n>"},
        {"t_sch_ret_q", "Cuántas guardar de cada clase. 0 es «ninguna de esas»."}},
@@ -1227,7 +1254,7 @@ const std::vector<Orden> kOrdenes = {
       {{"t_sch_no_origin", "--no-origin"}, {"t_sch_no_origin_q", "Deja de traer: quita el origen."}},
       {{"t_sch_pullers", "--pullers"}, {"t_sch_pullers_q", "En el origen: qué máquinas traen una copia de este dataset."}},
       {{"t_sch_release_puller", "--release-puller <etiqueta>"},
-       {"t_sch_release_puller_q", "En el origen: deja de proteger la base de esa copia (una máquina que ya no está)."}},
+       {"t_sch_release_puller_q2", "En el origen: borra el bookmark que guarda la base de esa copia (de una máquina que ya no va a volver)."}},
       {{"t_sch_level", "--level / --no-level"},
        {"t_sch_level_q", "Nivelar contra el destino después de cada snapshot. Exige --to."}},
       {{"t_sch_off", "--off"}, {"t_sch_off_q", "La apaga CONSERVANDO lo configurado."}},
@@ -1255,16 +1282,26 @@ const std::vector<Orden> kOrdenes = {
        "«jobs», se sigue con «job <id>» y se para con «job cancel <id>». Con «--wait», se espera "
        "aquí a que acabe. Una nivelación cancelada no se reintenta sola: espera al siguiente "
        "snapshot o a otro «schedule run»."},
-      {"t_sch_det6", "Nivelar deja el destino con los mismos snapshots que el origen: manda con "
-       "«zfs send -I» desde el último común —buscado por guid—, y poda en el destino los "
+      {"t_sch_det6b", "Nivelar deja el destino con los mismos snapshots que el origen: manda con "
+       "«zfs send -I» desde el último común —buscado por guid; si el origen ya lo podó, desde su "
+       "bookmark, en dos pasos—, y poda en el destino los "
        "snapshots programados que el origen ya no tiene. Los manuales del destino no se tocan, y "
        "si el destino tiene snapshots propios por detrás del último común no se manda nada: "
        "«zfs recv -F» los destruiría."},
       {"t_sch_det7", "Si el dataset no ha cambiado desde el último snapshot de una clase, no se hace "
        "otro: se renombra aquel al nombre nuevo, y la retención no gasta una plaza en algo que no "
        "aporta nada. Con atime=on, leer ficheros ya cuenta como cambio."},
-      {"t_sch_det8", "La poda nunca borra la base de la nivelación, aunque quede fuera de la "
-       "retención: así, con el destino caído unos días, al volver se pone al día solo."}},
+      {"t_sch_det8b", "La poda no deja a la nivelación sin base. Tras cada nivelación el origen "
+       "guarda un bookmark «zfsmgr-level:<conexión>:<dataset>» en el snapshot nivelado, y con él la "
+       "poda ya puede borrar ese snapshot: la siguiente nivelación sale del bookmark. Con "
+       "--recursive no hay bookmark —«zfs send -R» no sale de uno— y la poda no borra la base "
+       "aunque quede fuera de la retención. Así, con el destino caído unos días, al volver se pone "
+       "al día solo."},
+      {"t_sch_det9", "Una máquina que TRAE (--origin) guarda la base de su copia en el origen como "
+       "un bookmark «zfsmgr-pull:<uid>:<su dataset, con «:» en vez de «/»>», no como un hold: el "
+       "origen poda con libertad y la siguiente traída sale del bookmark. En el origen, «--pullers» "
+       "los lista y «--release-puller <etiqueta>» borra el de esa copia (o suelta el hold que "
+       "dejara una traída cortada a medias)."}},
      Objetivo::Dataset,
      // `status` y `run` son palabras de la orden, como `cancel` en `job`; «status» lleva
      // detrás, opcionalmente, el nombre de una conexión.
@@ -1316,9 +1353,9 @@ const std::vector<Orden> kOrdenes = {
        "casi nada — y ese snapshot NO se puede destruir mientras el clon exista. Para "
        "romper esa atadura está «promote»."},
       {"t_clone_det3", "Ejemplo:\n"
-       "  cd /local/tank/datos@ayer\n"
+       "  cd /casa/tank/datos@ayer\n"
        "  clone recuperado\n"
-       "o desde cualquier sitio: «clone tank/recuperado --from /local/tank/datos@ayer»."}},
+       "o desde cualquier sitio: «clone tank/recuperado --from /casa/tank/datos@ayer»."}},
      Objetivo::Snapshot,
      {{"texto", Ranura::Tipo::Texto, Ranura::Cuantas::UnaOMas}},
      {{"-p", false, {"t_nat_clone_p", "Crea también los padres que falten."}}, {"-u", false, {"t_nat_clone_u", "No lo monta al crearlo."}}}},
@@ -1379,10 +1416,11 @@ const std::vector<Orden> kOrdenes = {
       "interfaz «Sincronizar» es OTRA cosa —copiar el contenido de un dataset a otro con "
       "rsync—, y tener la misma palabra para las dos era una trampa: la de pool tarda un "
       "instante y la otra puede tardar horas."},
-      {"t_pool_arg_det", "Todas las órdenes de pool aceptan el pool como primer argumento; sin él actúan "
-      "sobre el sitio actual, que tiene que ser un pool. Se reconoce PREGUNTANDO qué pools "
-      "hay en la máquina, no por la forma del argumento: así `scrub stop` sigue siendo la "
-      "palabra «stop» y `clear sda1` sigue siendo un vdev."}},
+      {"t_pool_arg_det2", "Las órdenes de pool aceptan el pool como primer argumento, salvo trim, "
+      "initialize y clear, cuyo argumento es un vdev: a esas el pool se les da con --on. Sin él, "
+      "actúan sobre el sitio actual, que tiene que ser un pool. Las palabras start, stop, cancel, "
+      "pause y suspend son siempre la fase: `scrub stop` no busca un pool llamado «stop», y "
+      "`clear sda1` es un vdev del pool actual."}},
      Objetivo::Pool,
      {}},
     {"upgrade", {"t_pools_2fd96d", "Pools"}, {"t_pool_destino", "[<pool>]"}, {"t_sube_la_ve_b9cca7", "Sube la versión del pool. NO se puede deshacer."}, {}, {},
@@ -1450,10 +1488,10 @@ const std::vector<Orden> kOrdenes = {
       {"t_cp_det5b", "Entre máquinas va de agente a agente, con delta y sin shell de por medio, un "
        "envío por origen. Dentro de una máquina, con el motor propio y UN solo trabajo aunque "
        "sean varios orígenes."},
-      {"t_cp_det6", "Se conservan el modo, la fecha, el propietario y el grupo, también entre "
-       "máquinas. El dueño se resuelve POR NOMBRE en el destino —el número 1000 es una "
-       "persona aquí y otra allí— y solo se cae al número si ese nombre no existe. Lo que "
-       "no viaja todavía son las ACL y los atributos extendidos."}},
+      {"t_cp_det6b", "Se conservan el modo, las fechas, el propietario y el grupo, también entre "
+       "máquinas, y las ACL y los atributos extendidos donde el sistema de destino los admite: "
+       "lo que allí no cabe se avisa. El dueño se resuelve POR NOMBRE en el destino —el número "
+       "1000 es una persona aquí y otra allí— y solo se cae al número si ese nombre no existe."}},
      Objetivo::None_,
      {{"texto", Ranura::Tipo::Texto, Ranura::Cuantas::UnaOMas}}},
     {"rsync", {"t_acciones_79bd0e", "Acciones"}, {"t_rsync_uso", "<destino> [--delete] [--check] [--wait]"},
@@ -1504,7 +1542,7 @@ const std::vector<Orden> kOrdenes = {
        "las copias están verificadas: si algo falla a mitad, lo original sigue intacto. Por "
        "eso conviene dejarlo como TRABAJO —sin --wait— cuando hay volumen: se sigue con "
        "«job <id>» y el intérprete queda libre."},
-      {"t_bd_det5", "Ejemplo, estando en zfsm://fc16/tank/media:\n"
+      {"t_bd_det4", "Ejemplo, estando en zfsm://fc16/tank/media:\n"
        "  breakdown fotos fotos videos videos\n"
        "deja tank/media/fotos y tank/media/videos donde había dos directorios."},
       {"t_bd_det5", "Con el dataset SIN MONTAR —un sistema arrancable con mountpoint=/, que no se puede "
@@ -1541,8 +1579,11 @@ const std::vector<Orden> kOrdenes = {
       {{"t_fromdir_delete_source", "--delete-source"}, {"t_fromdir_delete_source_q", "Borra el directorio de origen, solo si la copia se verifica sin ninguna diferencia."}}},
      {{"t_no_es_la_i_ace907", "NO es la inversa de todir, aunque el nombre lo sugiera: la inversa de todir es "
       "assemble. Esto crea el contenido de un dataset A PARTIR de un directorio."},
-      {"t_va_como_un_682722", "Va como una tubería tar entre las dos máquinas, no por RPC: el verbo del agente lee "
-      "el tar por la entrada estándar y el canal RPC no tiene stdin."}},
+      {"t_fromdir_camino", "Primero prueba el árbol de agente a agente: el destino prepara el directorio "
+      "y el origen le manda el árbol, sin que los datos pasen por esta máquina. Si no se puede, "
+      "sigue por una tubería tar entre las dos máquinas, y lo dice. «--delete-source» solo borra "
+      "tras copiar por el árbol y comprobar que no queda ninguna diferencia: por la tubería no se "
+      "puede verificar, y no borra nada."}},
      Objetivo::Dataset,
      {{"ruta", Ranura::Tipo::Ruta, Ranura::Cuantas::Una}}},
 
@@ -1551,12 +1592,20 @@ const std::vector<Orden> kOrdenes = {
      {"t_manda_una__2d0418", "Manda un snapshot a otro dataset, aquí o en otra máquina."},
      {{{"t_from_insta_ce64b3", "--from <@snapshot>"}, {"t_qu_se_mand_f75c70", "Qué se manda. Sin ella, el sitio actual. También un fichero con un flujo."}},
       {{"t_base_insta_074a40", "--base <@snapshot|#bookmark>"}, {"t_solo_viaja_e40f1d", "Solo viaja lo que cambió desde ahí («Nivelar»). Desde un bookmark, sin los snapshots intermedios."}},
-      {{"t_send_level", "--level"}, {"t_send_level_q", "La base es el snapshot más nuevo que comparten, por guid: lo que hace «Nivelar»."}},
+      {{"t_send_level", "--level"}, {"t_send_level_q2", "La base es el snapshot más nuevo que comparten, por guid, o un bookmark del origen que lo marque: lo que hace «Nivelar»."}},
       {{"t_wait_604867", "--wait"}, {"t_espera_aqu_fba1e7", "Espera aquí a que termine, en vez de devolver el trabajo."}},
       {{"t_send_resume", "--resume"}, {"t_send_resume_q", "Si el destino tiene una recepción que se cortó, la continúa desde donde quedó."}},
       {{"t_send_discard", "--discard-partial"}, {"t_send_discard_q", "Si el destino tiene una recepción que se cortó, la DESCARTA —se pierde lo ya recibido— y manda de cero."}},
       {{"t_send_comp", "--comp <gzip|lz4|zstd>[:<nivel>]"}, {"t_send_comp_q", "Con un FICHERO de destino, lo guarda comprimido. Al leer uno con «--from» no hace falta: se reconoce solo."}}},
      {{"t_el_destino_bfb232", "El destino es una URL: puede estar en OTRA máquina."},
+      {"t_send_level_det", "«--level» busca la base por su cuenta, así que no va con «--base», con "
+       "ficheros ni con «--resume»/«--discard-partial». Si el origen ya podó ese snapshot pero "
+       "guarda un bookmark suyo, va en dos pasos: «-i» desde el bookmark hasta el primer snapshot "
+       "posterior, y «-I» desde ahí. Con «-R» solo vale un snapshot: «zfs send -R» no sale de un "
+       "bookmark."},
+      {"t_send_ensayo_det", "«-n» es un ensayo: no lanza ningún trabajo y enseña la estimación de "
+       "«zfs send -nv» hecha en el origen, con la base que se usaría de verdad (también la de "
+       "«--level»). No va con «--resume», «--discard-partial» ni con un fichero de destino."},
       {"t_send_parcial_det", "Si una recepción se cortó, el destino guarda un testigo para continuarla y no "
        "acepta otro envío hasta que se decida: se avisa y no se toca nada. «--resume» la "
        "continúa con las MISMAS banderas con que empezó —el testigo las lleva dentro—; si "
@@ -1661,7 +1710,7 @@ const std::vector<Orden> kOrdenes = {
      {{{"t_peers_push", "--push"},
        {"t_peers_push_q", "Le entrega las credenciales de las demás conexiones."}},
       {{"t_peers_role", "--role <pull|full>"},
-       {"t_peers_role_q", "Con --push: «pull» entrega solo credenciales de TRAER copias (mirar, recibir, retener su base); «full», las completas, que es lo que pide nivelar hacia otra máquina."}},
+       {"t_peers_role_q", "Con --push: «pull» entrega solo credenciales de TRAER copias (mirar, recibir, guardar su base); «full», las completas, que es lo que pide nivelar hacia otra máquina."}},
       {{"t_peers_listen", "--listen <0.0.0.0|::|127.0.0.1>"},
        {"t_peers_listen_q", "En qué dirección atiende su daemon. Reinicia el daemon."}},
       {{"t_peers_check", "--check"},
@@ -1895,6 +1944,9 @@ bool imprimeAyudaDe(const std::string& nombre, int ancho) {
                         "  zfsm://maq+path/var/log          cualquier ruta de la máquina\n"
                         "  zfsm://w11+path/C:/Users         en Windows, la unidad va primero\n"
                         "\n"
+                        "Un bookmark solo tiene «+properties», y solo lo aceptan ls, info, create\n"
+                        "(como origen de otro bookmark) y destroy; send lo toma en «--base #marca».\n"
+                        "\n"
                         "+path cuelga de la máquina, nunca de un dataset: dentro de un dataset es\n"
                         "+content. Se entiende en TODAS las órdenes; lo que cambia es qué puede\n"
                         "hacer cada una con ella:\n"
@@ -1931,8 +1983,9 @@ bool imprimeAyudaDe(const std::string& nombre, int ancho) {
                         "  [abc]    uno de esos; [a-z] un rango; [!x] cualquiera menos x\n"
                         "  {a,b*}   alternativas, cada una con sus comodines; admite espacios\n"
                         "\n"
-                        "Valen en cualquier tramo: conexión, pool, dataset, @snapshot y el\n"
-                        "detalle de +properties, +content y +path. Distinguen mayúsculas, como ZFS.\n"
+                        "Valen en cualquier tramo: conexión, pool, dataset, @snapshot, #bookmark y\n"
+                        "el detalle de +properties, +content y +path. Distinguen mayúsculas, como\n"
+                        "ZFS.\n"
                         "Un comodín literal se escribe codificado: %2A es un «*» de verdad.\n"
                         "\n"
                         "En «ls», el último tramo FILTRA lo que se lista:\n"
@@ -1944,11 +1997,11 @@ bool imprimeAyudaDe(const std::string& nombre, int ancho) {
                         "En las lecturas —get, info, status, history…— cada destino que casa se\n"
                         "atiende, y sus tablas se juntan en una con una columna DESTINO.\n"
                         "\n"
-                        "En las que MODIFICAN —destroy, set, mount, unmount, hold, release,\n"
-                        "scrub, install-daemon— el patrón solo puede ir en el último tramo, se\n"
-                        "enseña SIEMPRE la lista exacta y se pide confirmación salvo -y (para\n"
-                        "destroy y rollback, escribiendo cuántos son). Con\n"
-                        "--check se ve la lista sin tocar nada:\n"
+                        "En las que MODIFICAN —destroy, set, inherit, mount, unmount, hold,\n"
+                        "release, scrub, install-daemon, install-package— el patrón solo puede\n"
+                        "ir en el último tramo, se enseña SIEMPRE la lista exacta y se pide\n"
+                        "confirmación salvo -y (en destroy, escribiendo cuántos son; con -n no\n"
+                        "se pregunta). Con --check se ve la lista sin tocar nada:\n"
                         "  destroy tank/data@auto-2024-* --check\n"
                         "\n"
                         "Copiar, como en la shell: el ORIGEN puede casar con varios y el destino\n"

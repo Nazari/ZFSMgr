@@ -35,7 +35,7 @@ create linux2 --type SSH --host linux2 --user admin --sudo --os linux
 ls
 ```
 
-`ls` at the root shows the connections; `cd linux1` enters one and `ls` shows its pools. In the window it is the same: **New connection** in the connections menu.
+`ls` at the root shows the connections; `cd linux1` enters one and `ls` shows its pools. In the window: **Machines → + Add** opens *Add a machine* (name, host, user, port, SSH key and *Needs sudo to manage ZFS*). The system is asked to the machine itself, the password is asked next, and if the machine's daemon is missing it offers *Install the daemon…*.
 
 **Step 2 — the daemon on each machine.** The work is done by `zfsmgr-agent`, a service that runs as root on every machine with OpenZFS and only speaks TLS with pinned certificates. A single command installs it where it is missing and updates it where it has fallen behind:
 
@@ -57,6 +57,8 @@ peers --on zfsm://linux1                    # check: it must list linux2
 `--listen` restarts linux2's daemon so it listens on the network, protected by mTLS. If linux2 should only be reachable from a given network (a VPN, the LAN), the limit goes in its firewall. `--push` asks before sending anything: it hands over private keys, which end up in a root-owned file with mode 600.
 
 macos1, without OpenZFS, needs neither a daemon nor `--listen`: it is only the client.
+
+**In the window** the keys are handed over by themselves: when a machine whose daemon answers is added, every machine gets the full keys of all the others (`peers --push --role full`). What is left, linux2 listening on the network, is in **Administration → Between machines**: a square that does not get there offers *Open linux2 to the network*, which runs `peers --listen 0.0.0.0`. The *New copy* assistant also adds both lines when they are missing. Administration is shown in advanced mode (*Advanced mode*, under the list of pages).
 
 ## 2. Organizing the data in datasets
 
@@ -105,7 +107,7 @@ jobs
 
 Each `breakdown` is a **job** of linux1's daemon: the prompt stays free and `jobs` shows the progress. Every byte is moved only once, and the originals are removed at the end, once all copies are verified: if something fails half-way, what was there before is intact. With 745 GB it is better to go in batches of consoles, not all 69 at once.
 
-**In the window:** right-click on the dataset → *Breakdown*. The dialog shows the directory tree with sizes; tick the ones to convert and it runs the same command.
+**In the window:** the dataset → *Organize* tab (advanced mode) → *Turn directories into datasets*. It lists the directories of the first level with their size and file count; tick the ones to convert, and *Turn into datasets…* runs the same command. For the consoles, the same tab on the new `Roms` dataset.
 
 Once split, each console can have its own settings: for example `set compression=zstd-19` on the ones that no longer change, or snapshots only of the ones that do, without dragging the whole 745 GB along.
 
@@ -121,8 +123,8 @@ assemble "A. A. Milne" "A. S. Byatt" "Agatha Christie"
 
 Names are relative to the current dataset, and quoted when they contain spaces. `assemble` takes no wildcards, so with thousands of authors there are two ways:
 
-- **The window:** right-click on `CalibreLibrary` → *Assemble*, **Select all** and accept. This is the comfortable way for this case.
-- **The CLI from a script:** list the children with `--format tsv` and pass them to `assemble` in batches.
+- **The CLI from a script:** list the children with `--format tsv` and pass them to `assemble` in batches. This is the way for this case.
+- **The window:** `CalibreLibrary` → *Organize* tab (advanced mode) → *Turn child datasets into directories*: one tick per child and *Turn into directories…*. There is no «select all», so it suits a handful of children, not thousands.
 
 Like `breakdown`, it is a daemon job: follow it with `jobs`, and if something is cut half-way, the original is intact. Before starting, a snapshot of the parent is cheap insurance: `create @before-assemble -r`.
 
@@ -156,7 +158,7 @@ If the dataset has not changed since the last snapshot of a kind, no new one is 
 
 **Watch out for databases.** Nextcloud keeps its files in `srvs/Archive`, but its PostgreSQL lives in a Docker volume on `/`, which is ext4 and outside the snapshots. For a consistent restore, schedule a periodic dump of the database inside `srvs`, or move that volume to a dataset.
 
-**In the window:** the dataset's *Schedules* tab, which runs the same `schedule` lines.
+**In the window:** *Copy…* in the dataset's *Summary* (or *Copies → New copy*) sets up a copy kept up to date, pulled by linux2 or sent by linux1, and shows the exact `schedule` lines before running them. It does not mark the schedule `--recursive`: `srvs` with its children is a CLI line. Snapshots without a copy: *Automatic snapshots → Schedule…* in the *Summary*.
 
 ## 6. Day to day: knowing everything is fine
 
@@ -190,9 +192,9 @@ linux1      tank/data/git   GSA-daily-20261014-000418  ok 2026-10-14 11:30  zfsm
 linux1      tank/data/srvs  GSA-daily-20261014-000418  ok 2026-10-14 00:04  zfsm://linux2/backup/data/srvs    green
 ```
 
-A red schedule says which step failed (snapshot, prune or leveling), when and why. For example, «cannot reach the daemon of linux2» if linux2 was off: nothing needs doing, because pruning never removes the common base and the next run catches up on its own. To force it without waiting: `schedule run --wait` on the dataset.
+A red schedule says which step failed (snapshot, prune or leveling), when and why. For example, «cannot reach the daemon of linux2» if linux2 was off: nothing needs doing, because the base of the next leveling is not lost —pruning keeps that snapshot, or, for a non-recursive schedule, the `zfsmgr-level:…` bookmark the leveling leaves on it is enough— and the next run catches up on its own. To force it without waiting: `schedule run --wait` on the dataset.
 
-**In the window:** the dataset's *Schedules* tab (with *Run now*), the *Jobs* box and *Connections → Daemon log* show the same.
+**In the window:** the *Status* page (its *Scheduled copies* list), *Copies* (with *Copy now*, which is `schedule run`), the *Jobs* page and, in advanced mode, *See what its daemon did* on the machine show the same.
 
 ## 7. Recovering: from one file to a whole machine
 
@@ -229,7 +231,7 @@ jobs -a
 
 `-R` carries the dataset with its children and all their snapshots. If the transfer is cut, `send … --resume` continues where it stopped, without starting over. Then set the schedule again with `schedule`, and the first leveling finds the common base by guid: it does not send everything again.
 
-**In the window:** a snapshot's content is browsed in its tree node, and *Clone*, *Rollback* and *Send here from* are in the context menu.
+**In the window:** the dataset's *Files* tab browses its current files, not a snapshot's. In the *Summary*, a snapshot chosen in the list has *Go back to this one…* (`rollback -r`) and, in advanced mode, *Clone…*. Sending back is the *Send* tab (advanced mode) of `backup/data/srvs` on linux2: the snapshot, linux1, `tank/data/srvs` and *With its children (-R)*; *If cut off before → Continue it* is `--resume`.
 
 ## 8. Maintenance
 
@@ -241,7 +243,7 @@ jobs -a
 | If a leveling was cut | Continue it, or discard what was half-received | `send … --resume` or `send … --discard-partial` |
 | If a `breakdown` or `assemble` was cut | Return the dataset to its mount point | `repair-mounts`, and `--apply` fixes it |
 
-`install-daemon -a` does not reinstall a daemon with jobs in progress: it waits until no leveling is running, or says so. The status zone warns about outdated daemons, so there is nothing to remember.
+`install-daemon -a` does not reinstall a daemon with jobs in progress: it says which ones and stops; wait for them (`jobs`) or repeat with `--force`, which cuts them. The status zone warns about outdated daemons, so there is nothing to remember.
 
 Before any big operation (a `breakdown` of hundreds of GB, a Nextcloud upgrade), a manual snapshot is free and kept apart from the scheduled ones: `create @before-<whatever> -r`. Automatic pruning does not touch manual snapshots.
 
@@ -251,25 +253,26 @@ The window runs the same CLI commands underneath, so what works in one works in 
 
 | To | Command | In the window |
 | --- | --- | --- |
-| Add a machine | `create linux1 --type SSH --host linux1 --user admin --sudo` | Connections → New connection |
-| Install or update the daemons | `install-daemon -a` | Connections → Reinstall/Update daemon |
-| Let a machine receive levelings | `peers --listen 0.0.0.0 --on zfsm://linux2` | — |
-| Give linux1 the credentials of the others | `peers --push --on zfsm://linux1` | Connections → Hand over the credentials of the other machines… |
-| Create a dataset | `create Mail compression=zstd atime=off` | Create dataset |
-| See the files of a dataset or a snapshot | `ls +content` | Content node in the tree |
-| Directory → dataset | `breakdown gba gba snes snes` | Breakdown |
-| Child datasets → directories | `assemble "A. A. Milne"` | Assemble |
-| Schedule snapshots and a copy to linux2 | `schedule --daily 7 --to zfsm://linux2/backup/data/git --level` | Schedules tab |
-| Schedule status | `schedule status -a` | Schedules tab |
-| Run a dataset's pass now | `schedule run --wait` | Schedules → Run now |
-| See and stop jobs | `jobs -a`, `job cancel <id>` | Jobs box |
-| Daemon log | `log --on zfsm://linux1` | Connections → Daemon log |
+| Add a machine | `create linux1 --type SSH --host linux1 --user admin --sudo` | Machines → + Add |
+| Install or update the daemons | `install-daemon -a` | Administration → Programs → Update…; or *Install its daemon…* / *Update its daemon…* on the machine |
+| Let a machine receive levelings | `peers --listen 0.0.0.0 --on zfsm://linux2` | Administration → Between machines → Open linux2 to the network |
+| Give linux1 the credentials of the others | `peers --push --on zfsm://linux1` | By itself when adding a machine; Administration → Give all the keys |
+| Create a dataset | `create Mail compression=zstd atime=off` | Summary → New dataset inside… |
+| See the files of a dataset | `ls +content` | Files tab |
+| See the files of a snapshot | `ls …@snap+content` | — |
+| Directory → dataset | `breakdown gba gba snes snes` | Organize → Turn directories into datasets |
+| Child datasets → directories | `assemble "A. A. Milne"` | Organize → Turn child datasets into directories |
+| Schedule snapshots and a copy to linux2 | `schedule --daily 7 --to zfsm://linux2/backup/data/git --level` | Summary → Copy…, or Copies → New copy |
+| Schedule status | `schedule status -a` | Status, Copies |
+| Run a dataset's pass now | `schedule run --wait` | Copies → Copy now |
+| See and stop jobs | `jobs -a`, `job cancel <id>` | Jobs → Stop |
+| Daemon log | `log --on zfsm://linux1` | Machines → linux1 → See what its daemon did |
 | Recover files from a snapshot | `cp …@snap+content/x …+content/recovered` | — |
-| A copy of a snapshot to inspect | `clone tank/data/srvs/Archive-yesterday` | Clone |
-| Go back to a snapshot | `rollback` | Rollback |
-| Send a dataset to another machine | `send zfsm://linux1/tank/data/srvs -R` | Send here from…, with descendants (-R) |
-| Check the disks | `scrub`, `status` | Pool menu |
+| A copy of a snapshot to inspect | `clone tank/data/srvs/Archive-yesterday` | Summary → snapshot → Clone… |
+| Go back to a snapshot | `rollback` | Summary → snapshot → Go back to this one… |
+| Send a dataset to another machine | `send zfsm://linux1/tank/data/srvs -R` | Send → Send a snapshot, With its children (-R) |
+| Check the disks | `scrub`, `status` | The pool → Pool tab → Check the data (scrub) |
 
 Cells with «—» are the ones only the CLI has today.
 
-The window labels are those of the Spanish interface, translated; the window is not published yet and its English labels may differ.
+The window labels are those of its English interface. The *Properties*, *Manage*, *Send* and *Organize* tabs, the snapshot buttons beyond *Go back* and *Delete*, the machine's daemon log and the *Administration* page only show in advanced mode.

@@ -129,8 +129,8 @@ public final class NewCopyWizard extends JDialog {
         {
             JPanel w = new JPanel(new BorderLayout(0, 6));
             JPanel top = new JPanel(new BorderLayout(0, 6));
-            top.add(Ui.muted(L("Choose the dataset to copy. It is copied with everything inside it.",
-                    "Elige el dataset de origen. Se copia con todo lo que tiene dentro.")), BorderLayout.NORTH);
+            top.add(Ui.muted(L("Choose the dataset to copy. Its child datasets are not copied with it, unless it is pulled and they already take scheduled snapshots.",
+                    "Elige el dataset de origen. Sus datasets hijos no se copian con él, salvo si se trae y ellos ya hacen snapshots programados.")), BorderLayout.NORTH);
             filter.putClientProperty("JTextField.placeholderText", L("Filter…", "Filtrar…"));
             top.add(filter, BorderLayout.SOUTH);
             w.add(top, BorderLayout.NORTH);
@@ -202,8 +202,8 @@ public final class NewCopyWizard extends JDialog {
             who.add(pull);
             who.add(push);
             keepBox.add(left(pull));
-            keepBox.add(left(Ui.muted("     " + L("It asks the origin for what is new. From it the original cannot be deleted, even if someone gets into it.",
-                    "Pide lo nuevo al origen. Desde ella no se puede borrar el original, aunque alguien entre en ella."))));
+            keepBox.add(left(Ui.muted("     " + L("It asks the origin for what is new, and keeps as many as it is told below, whatever the origin keeps.",
+                    "Pide lo nuevo al origen, y guarda las que se digan abajo, guarde lo que guarde el origen."))));
             keepBox.add(left(push));
             keepBox.add(left(Ui.muted("     " + L("The origin sends it after each snapshot. The copy keeps exactly what the origin keeps.",
                     "El origen la manda tras cada snapshot. La copia guarda exactamente lo mismo que el origen."))));
@@ -477,8 +477,8 @@ public final class NewCopyWizard extends JDialog {
         text.append("\n\n").append(L("It will take about %1; %2 has %3 free.", "Ocupará unos %1; en %2 quedan %3 libres.",
                 StatusModel.bytesText(o.used()), p.machineName(), p.free()));
         if (o.encrypted()) {
-            text.append('\n').append(L("The origin is encrypted: the copy will be too, and %1 will not need the key.",
-                    "El origen está cifrado: la copia también lo estará y %1 no necesitará la clave.", p.machineName()));
+            text.append('\n').append(L("The origin is encrypted. Kept up to date, it travels raw: the copy is encrypted too and %1 does not need the key. Copied once, it is sent decrypted: the origin's key has to be loaded.",
+                    "El origen está cifrado. Si se mantiene al día viaja en crudo: la copia también queda cifrada y %1 no necesita la clave. Si se copia una vez, se envía descifrado: la clave del origen tiene que estar cargada.", p.machineName()));
         }
         summary.setText(text.toString());
         commands.setText(String.join("\n", CopyPlan.commands(r)));

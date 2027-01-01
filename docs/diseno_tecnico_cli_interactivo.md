@@ -4,10 +4,10 @@
 una URL `zfsm://`, y todas las órdenes actúan sobre ella salvo que se diga otra cosa.
 
 ```
-zfsm://local> cd fc16/work
-zfsm://local/fc16/work> ls
-zfsm://local/fc16/work> create @antes
-zfsm://local/fc16/work> ls --on /unibody/sback
+zfsm://fc16> cd tank/work
+zfsm://fc16/tank/work> ls
+zfsm://fc16/tank/work> create @antes
+zfsm://fc16/tank/work> ls --on /unibody/sback
 ```
 
 ## Por qué la posición es una URL y no «una conexión y un dataset»
@@ -27,7 +27,12 @@ El modelo es el de un sistema de ficheros, con la lista de conexiones como raíz
 /OldLau/winpool            el pool, que ES un dataset
 /OldLau/winpool/sa         un dataset
 /OldLau/winpool/sa@ayer    una instantánea
+/OldLau/winpool/sa#base    un bookmark
 ```
+
+Dentro de un dataset, `+content/…` son sus ficheros y `+properties`, `+permissions` lo que
+dicen; `zfsm://maq+path/…` es cualquier ruta de la máquina. La marca de sección es `+` (fue
+`#` hasta 2027-01-01; ahora `#` es la del bookmark, como en ZFS).
 
 `cd` acepta la URL entera, la ruta absoluta, la relativa, y `..` / `.` / `-`.
 
@@ -71,8 +76,8 @@ o sume no puede hacerlo con «1,2 G».
 
 ## Lo destructivo pregunta, y la pregunta dice qué
 
-`destroy`, `rollback`, `breakdown`, `assemble`, `todir` y `fromdir` piden confirmación
-nombrando lo que va a pasar y con qué alcance. «¿Seguro?» a secas es lo que hace que se
+`destroy`, `rollback`, `breakdown`, `assemble`, `todir` y `fromdir`, entre otras, piden
+confirmación nombrando lo que va a pasar y con qué alcance. «¿Seguro?» a secas es lo que hace que se
 conteste que sí sin leer. `-y` en la línea de órdenes, o `yes on` dentro, lo desactivan.
 
 ## Lo que NO tiene respaldo por shell, a propósito
@@ -82,12 +87,15 @@ o no responde, se dice. En la interfaz existe un camino alternativo por shell po
 aquí se empieza limpio, porque ejecutar por otro camino una orden que el usuario creía
 tipada es peor que fallar.
 
-Las dos excepciones, y las dos son del dominio, no del diseño:
+Las excepciones son del dominio, no del diseño:
 
-- **`ls +content`** lista con `ls -lA`. El agente no tiene verbo para leer un directorio.
-- **`fromdir`** es una tubería `tar` entre dos máquinas. El verbo del agente lee el tar por
-  la entrada estándar y **el canal RPC no tiene stdin**, cosa que el propio daemon deja
-  dicha en su código.
+- **`authorize-key`** va por SSH a propósito: es lo que hay que hacer antes de que haya
+  daemon, porque `install-daemon` necesita entrar por SSH.
+- **`fromdir`** prueba primero el árbol de agente a agente; si no puede, sigue por una
+  tubería `tar` entre las dos máquinas. El verbo del agente lee ese tar por la entrada
+  estándar y **el canal RPC no tiene stdin**.
+
+(`ls +content` listaba con `ls -lA`; hoy el daemon tiene su verbo, `--dump-dir-list`.)
 
 ## `fromdir` NO es la inversa de `todir`
 
@@ -101,7 +109,7 @@ detiene la sesión**: seguir ejecutando órdenes sobre un estado que no es el pr
 cómo se destruye lo que no se quería tocar. El código de salida es el de la orden que falló.
 
 ```sh
-printf 'cd fc16/work\nsnapshot @nocturna -r\n' | zfsmgr-cli --password-fd 3 -y 3< <(pass show zfsmgr)
+printf 'cd fc16/tank/work\ncreate @nocturna -r\n' | zfsmgr-cli --password-fd 3 -y 3< <(pass show zfsmgr)
 ```
 
 ## Cómo se probó
@@ -155,8 +163,10 @@ arregló leyendo el descriptor siempre que se dé, y pidiéndola en el momento s
 terminal. Y se comprueba ANTES de pedir la contraseña de la conexión: hacerla teclear para
 tirarla después es la peor forma de contarlo.
 
-**`disconnect` es la misma marca que usa la interfaz** —`app.disconnected_connections` en
-config.json, con la clave que calcula `MainWindow::connectionPersistKey`—. Significa «no
+**`disconnect` es una marca de la configuración** —`app.disconnected_connections` en
+config.json, con la misma clave que calculaba `MainWindow::connectionPersistKey` en la
+interfaz Qt, ya retirada; hoy la calcula `src/cli/session.cpp`, y la interfaz Java la ve a
+través del CLI—. Significa «no
 hables con esta máquina»: al apartarla se cierra su túnel, y el intérprete se niega a
 tocarla. Navegar hasta ella sí se permite, porque hay que poder llegar para reconectarla.
 
@@ -172,10 +182,10 @@ castigos, donde el transporte ya lo anota, y sale en el error.
 ## Windows no se parece a lo demás en dos sitios
 
 **El directorio de configuración es `<home>/.config/ZFSMgr` también en Windows**, no
-`%APPDATA%`. Es lo que hace `ConnectionStore::configDir()`, y el CLI tiene que mirar
+`%APPDATA%`. Es lo que hacía `ConnectionStore::configDir()` en la interfaz Qt, y el CLI tiene que mirar
 exactamente ahí: cuando prefería `%APPDATA%` no veía NINGUNA conexión y arrancaba en la
 raíz aunque la interfaz tuviera media docena configuradas. El orden para averiguar el
-«home» imita al de `QDir::homePath()` —HOME, USERPROFILE, HOMEDRIVE+HOMEPATH— para que
+«home» imita al de `QDir::homePath()` de Qt —HOME, USERPROFILE, HOMEDRIVE+HOMEPATH— para que
 las dos mitades del programa no puedan discrepar.
 
 **El `mountpoint` de un dataset NO es una ruta que exista.** OpenZFS en Windows dice
@@ -217,8 +227,9 @@ permite comprobar quién tiene qué sin leer prosa. Sin argumentos, `allow` LIST
 que hace `zfs allow` a secas.
 
 **Los trabajos existen porque una transferencia grande no cabe en una espera.** El daemon
-ejecuta breakdown, assemble, todir y rsync sin que nadie aguarde al otro lado; se piden con
-`--job` y se siguen con `jobs` y `job <id>`.
+ejecuta `send`, `breakdown`, `assemble`, `todir`, `rsync` y `cp` como TRABAJO sin que nadie
+aguarde al otro lado: la orden devuelve el id y se siguen con `jobs`, `job <id>` y
+`job cancel <id>`. Con `--wait` se espera aquí.
 
 **La transferencia entre máquinas tiene DOS EXTREMOS**, no es una tubería:
 
@@ -228,11 +239,13 @@ ejecuta breakdown, assemble, todir y rsync sin que nadie aguarde al otro lado; s
    ese puerto y devuelve un `JOB_ID=`.
 3. El avance se consulta en la máquina de ORIGEN.
 
-`copy` con `--base` es incremental —lo que la interfaz llama «Nivelar»—: es la misma
+`send` con `--base` (un `@snapshot` o un `#bookmark`) es incremental —lo que la interfaz llama «Nivelar»—: es la misma
 operación con o sin instantánea de partida, así que es una sola orden y no dos.
 
-**Ninguno de los dos extremos puede ser Windows**: el flujo por socket no está portado
-allí. Se dice ANTES de empezar, porque un fallo a mitad de transferencia no se entiende.
+**El extremo de ZFS no puede ser Windows**: allí el flujo no está portado (se probó en
+2026-11 y tumbaba la máquina). Se dice ANTES de empezar, porque un fallo a mitad de
+transferencia no se entiende. Un FICHERO con el flujo en Windows sí vale (`send` a/desde
+`+path/…`).
 
 **Instalar el daemon no tiene respaldo por guion, a propósito.** Si falta el binario nativo
 de esa plataforma no se instala nada: un agente de guion no habla TLS, y dejarlo puesto da
@@ -260,7 +273,8 @@ de llamada de que a veces hay que lanzar `sshpass` en vez de `scp` — y no se h
 
 ## Un fallo del daemon que salió al probar esto
 
-`--job-list` devolvía errores con las barras multiplicadas: `\\\\n` donde debería haber un
+**Arreglado** (la persistencia de trabajos está hoy en `src/daemon/serve.cpp` y se relee con
+el analizador JSON). La historia: `--job-list` devolvía errores con las barras multiplicadas: `\\\\n` donde debería haber un
 salto. La causa está en la persistencia de trabajos de `daemon_main.cpp`: al guardar se
 aplica `jsonEscape()`, pero al releer el `getStr` toma la subcadena entre comillas **sin
 des-escapar**. Cada reescritura del fichero dobla las barras, sin límite.
@@ -359,9 +373,9 @@ una lista plana de cadenas alternas no se queja si falta una; una lista de `Text
 
 ### Lo que queda en castellano
 
-Los marcadores de la línea de sintaxis —`<destino>`, `<@instantánea>`— siguen en
-castellano, porque van mezclados con los nombres de opción, que no cambian nunca.
-Separarlos es trabajo aparte; dejarlo a medias sería peor que dejarlo entero.
+Los marcadores de la línea de sintaxis —`<destino>`, `<@snapshot>`— ya pasan por el
+catálogo: cada línea de uso tiene su clave y en inglés sale `<destination>`. Los nombres de
+opción no se traducen nunca.
 
 Y los mensajes que se construyen concatenando trozos (≈220) tampoco: envolver cada trozo
 suelto es mala práctica —un traductor no puede reordenarlos—, así que piden pasar a
@@ -373,5 +387,3 @@ suelto es mala práctica —un traductor no puede reordenarlos—, así que pide
   Sacarla a la capa base la haría contrastable como el resto.
 - El caso `fromdir --from <otra-máquina>` no se ha ejercitado: el material TLS de las
   conexiones remotas está cifrado con la contraseña maestra.
-- No hay historial ni completado por tabulador: eso pide `readline`, y meter una
-  dependencia por comodidad va en contra de lo que se ha hecho hasta ahora.

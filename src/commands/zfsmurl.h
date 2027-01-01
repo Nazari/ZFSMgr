@@ -5,10 +5,11 @@
 
 // `zfsm://` — naming any element of the tree.
 //
-//     zfsm://<connection>/<pool>/<dataset>[@snapshot][#<section>[/<detail>]]
+//     zfsm://<connection>/<pool>/<dataset>[@snapshot|#bookmark][+<section>[/<detail>]]
 //
-// **The rule, in one sentence:** before `#` comes the ZFS object; after `#`, the path
-// INSIDE that object, using the same names shown in the tree.
+// **The rule, in one sentence:** before `+` (kSectionMark) comes the ZFS object; after `+`,
+// the path INSIDE that object, using the same names shown in the tree. `#` names a bookmark,
+// as in ZFS itself.
 //
 // Almost nothing here is invented, and that is deliberate: a ZFS name is already a
 // `/`-separated path, a snapshot already uses `@`, and a fragment already means "a part

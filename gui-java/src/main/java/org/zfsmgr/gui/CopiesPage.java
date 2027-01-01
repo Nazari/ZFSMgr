@@ -110,8 +110,8 @@ public final class CopiesPage extends JPanel {
         top.add(fresh, BorderLayout.EAST);
         JPanel head = new JPanel(new BorderLayout(0, 6));
         head.add(top, BorderLayout.NORTH);
-        head.add(Ui.wrapped(L("Each row is a dataset copied to another machine. Some are SENT by the origin; others are PULLED by the machine that keeps the copy, which is safer: from it the original cannot be deleted.",
-                "Cada fila es un dataset que se copia a otra máquina. Unas las ENVÍA la máquina de origen; otras las TRAE la máquina de copias, que es más seguro: desde ella no se puede borrar el original.")),
+        head.add(Ui.wrapped(L("Each row is a dataset copied to another machine. Some are SENT by the origin, and the copy keeps what the origin keeps; others are PULLED by the machine that keeps the copy, which keeps its own number of snapshots.",
+                "Cada fila es un dataset que se copia a otra máquina. Unas las ENVÍA la máquina de origen, y la copia guarda lo mismo que el origen; otras las TRAE la máquina de copias, que guarda su propio número de snapshots.")),
                 BorderLayout.CENTER);
         add(head, BorderLayout.NORTH);
 
@@ -237,8 +237,8 @@ public final class CopiesPage extends JPanel {
         detail.add(left(new JLabel(L("Copy: %1 on %2, keeps %3", "Copia: %1 en %2, guarda %3", e.copyDataset(),
                 e.copyMachine(), StatusModel.keepText(r.keep())))));
         detail.add(left(Ui.wrapped(r.kind().equals("pull")
-                ? L("%1 asks %2 for what is new. From %1 the original cannot be deleted, even if someone gets into it.",
-                    "%1 pide lo nuevo a %2. Desde %1 no se puede borrar el original, aunque alguien entre en ella.",
+                ? L("%1 asks %2 for what is new, and keeps its own number of snapshots, whatever %2 keeps.",
+                    "%1 pide lo nuevo a %2, y guarda su propio número de snapshots, guarde lo que guarde %2.",
                     e.copyMachine(), e.originMachine())
                 : L("%1 sends it after each snapshot. The copy keeps exactly what the origin keeps.",
                     "%1 la manda tras cada snapshot. La copia guarda exactamente lo mismo que el origen.",

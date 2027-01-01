@@ -11,8 +11,9 @@ import java.util.List;
  *
  * <ul>
  *   <li>Once: a snapshot now and a send.
- *   <li>Pulled: the destination's daemon pulls (`schedule --origin`). From the destination the
- *       original cannot be deleted, even if someone gets into it.
+ *   <li>Pulled: the destination's daemon pulls (`schedule --origin`) and keeps its own
+ *       retention. It gets FULL keys of the origin (see below), so it could touch the original:
+ *       only `peers --role pull` would prevent that, and the interface does not give it.
  *   <li>Pushed: the origin's daemon sends after each snapshot (`schedule --to … --level`).
  * </ul>
  *

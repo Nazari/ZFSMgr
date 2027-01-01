@@ -227,8 +227,8 @@ zm_openzfs() {
   if [ "${found}" -eq 0 ]; then
     zm_log "$(zm_t 'sin OpenZFS en esta máquina: se instala como CLIENTE.' \
                    'no OpenZFS on this machine: installing as a CLIENT.')"
-    zm_log "$(zm_t '  podrá manejar otras máquinas; la conexión Local no tendrá nada que enseñar.' \
-                   '  it can manage other machines; the Local connection will have nothing to show.')"
+    zm_log "$(zm_t '  podrá manejar otras máquinas; esta no tendrá conexión propia ni daemon.' \
+                   '  it can manage other machines; this one gets no connection of its own and no daemon.')"
     return 0
   fi
   if [ -z "${version}" ]; then

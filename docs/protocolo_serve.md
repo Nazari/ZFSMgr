@@ -30,15 +30,17 @@ zfsmgr-cli --serve [--lang es|en] [--config-dir <dir>] [--password-fd <n>] [--da
   - `"warning"`: un aviso al cargar la configuración, para enseñarlo tal cual;
   - `"no_master": true`: todavía no hay contraseña maestra (primera vez); la interfaz ofrece
     crearla;
-  - `"data_key"`: la clave de datos, para `--data-key` (no viene si se arrancó con ella).
+  - `"data_key"`: la clave de datos, para `--data-key` (no viene si se arrancó con ella);
+  - `"network"`: siempre, `true` si este ordenador ya está en una red (una sola configuración
+    para todas sus máquinas, ver docs/diseno_red_unica.md). El instalador ofrece crear una o
+    unirse a una cuando es `false`.
 - `--lang` decide el idioma de TODOS los textos: errores, preguntas, avisos.
-- **`--presence gui:<pid>`.** Este servicio anuncia la sesión de la interfaz —con el PID de
-  la interfaz, no el suyo— a los daemons de todas las máquinas conectadas, cada 30 s y desde
-  que está `ready`, y se despide al terminar. La interfaz se lo pasa SOLO a su primer
-  servicio, el que vive tanto como su ventana; los de cada máquina no anuncian nada. Ver
-  «Presencia» en docs/daemonize.md.
-  `--presence gui`, sin PID, anuncia el del propio servicio: es lo que usa una interfaz que vive
-  sobre su servicio (la de Java). Así un cierre a la fuerza desde otra máquina termina un
+- **`--presence gui[:<pid>]`.** Este servicio anuncia la sesión de la interfaz a los daemons
+  de todas las máquinas conectadas, cada 30 s y desde que está `ready`, y se despide al
+  terminar. Se le pasa SOLO al primer servicio, el que vive tanto como la ventana; los de cada
+  máquina no anuncian nada. Ver «Presencia» en docs/daemonize.md.
+  `--presence gui`, sin PID, anuncia el del propio servicio: es lo que usa la interfaz Java,
+  que vive sobre su servicio. Con `:<pid>` anuncia ese PID en su lugar. Así un cierre a la fuerza desde otra máquina termina un
   `zfsmgr-cli`, que es lo único que un daemon acepta terminar, y la interfaz se cierra al perderlo.
 - **`--session`.** El servicio toma el candado de sesión de esta máquina (una sola sesión
   interactiva por máquina, ver «Una sesión por máquina» en docs/daemonize.md) como la de la
@@ -96,6 +98,11 @@ Una por línea, en la entrada estándar:
 - Una línea que no es JSON, o sin `line`, devuelve un `result` con `rc` 2 y la causa en
   `stderr`. El servicio sigue.
 - Con la entrada cerrada (EOF), o tras la orden `exit`, el servicio termina con código 0.
+- **`network seed` y `network join`** se pueden pedir como `line` (las dos órdenes de
+  `zfsmgr-cli network …`, para un cliente que ya tiene los secretos abiertos, como el
+  instalador). Actúan sobre la configuración PROPIA de este ordenador —si ya está en una red,
+  `rc` 1—; `join` pide con un `secret` la contraseña maestra de la red. Tras su `result` el
+  servicio TERMINA, porque sus ficheros ya no son los de la red: el cliente arranca otro.
 
 ## Eventos
 
@@ -164,7 +171,8 @@ decide la interfaz: decírselo a la persona y cerrarse, salvo que elija seguir.
 
 ## Configuración compartida
 
-El servicio lee `config.json` al arrancar, y **vuelve a leerlo** antes y después de cada
+El servicio lee `config.json` al arrancar (en un ordenador que está en una red, el de la
+configuración de la red, bajo `~/.config/ZFSMgr/network/`), y **vuelve a leerlo** antes y después de cada
 orden si su fecha o su tamaño han cambiado. Así ve las conexiones que otro proceso crea,
 borra, conecta o desconecta: el terminal, u otro `--serve` de la misma interfaz. El cliente
 no tiene que reiniciarlo ni avisarle.
@@ -199,7 +207,7 @@ Un campo nuevo se puede añadir sin avisar. Quitar o renombrar uno es un cambio 
 {
   "machines": [
     {
-      "connection": "local", "os": "Linux", "reachable": true,
+      "connection": "fc16", "os": "Linux", "reachable": true,
       "daemon_version": "1.4.2.489679014", "daemon": "ok",
       "status": "warning",
       "pools": [{"name": "back", "health": "ONLINE", "size": "2.46T", "free": "749G",
@@ -212,13 +220,13 @@ Un campo nuevo se puede añadir sin avisar. Quitar o renombrar uno es un cambio 
                 "bytes": 2100000000, "rate": 94.1, "elapsed": 23}]
     }
   ],
-  "warnings": [{"level": "warning", "connection": "local", "subject": "pool sback",
-                "text": "el pool sback de local funciona con algún disco que falta o falla: …"},
-               {"level": "warning", "connection": "local", "subject": "session",
+  "warnings": [{"level": "warning", "connection": "fc16", "subject": "pool sback",
+                "text": "el pool sback de fc16 funciona con algún disco que falta o falla: …"},
+               {"level": "warning", "connection": "fc16", "subject": "session",
                 "session": "3f9c0a7e51d2b864",
                 "text": "ZFSMgr también está abierto en otra máquina: …"}],
   "sessions": [{"id": "3f9c0a7e51d2b864", "kind": "cli", "host": "unib", "user": "linarese",
-                "pid": 4242, "since": 1795450000, "seen_ago": 12, "machines": ["local"]}]
+                "pid": 4242, "since": 1795450000, "seen_ago": 12, "machines": ["fc16"]}]
 }
 ```
 
@@ -257,7 +265,9 @@ conexión desconectada. `create` sin `--os` usa la misma detección del sistema.
 ```
 
 - Códigos fijos: `os` (`Linux`, `macOS`, `FreeBSD`, `Windows`), `sudo` (`ok`,
-  `wrong_password`, `needs_password`, `could_not_check`, `not_used`), `openzfs` (`ok`,
+  `wrong_password`, `smartcard_pin` —sudo pide el PIN de una tarjeta y no se le manda la
+  contraseña—, `needs_password`, `missing` —sin sudo instalado—, `could_not_check`,
+  `not_used`), `openzfs` (`ok`,
   `too_old`, `not_loaded`, `missing`, `unknown`), `daemon` (`ok`, `outdated`, `latest` —más
   viejo que el cliente, pero el más nuevo que hay para instalar—, `ahead`, `unknown`,
   `unreachable`, este con `daemon_detail`) y `status` (`ok`, `warning`, `error`).

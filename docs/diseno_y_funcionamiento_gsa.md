@@ -8,8 +8,8 @@ la máquina que tiene el dataset (`zfsmgr-agent`), sin ningún cliente encendido
 scripts, temporizadores de systemd ni ficheros de configuración aparte: todo vive en el
 daemon y en las propiedades del dataset.
 
-Se maneja con la orden `schedule` del CLI (`help schedule`) o con la pestaña
-*Programaciones* de la ventana, que ejecuta las mismas órdenes.
+Se maneja con la orden `schedule` del CLI (`help schedule`) o con la interfaz gráfica
+(páginas *Copias* y *Máquinas*), que ejecuta las mismas órdenes.
 
 ## Configuración: propiedades del dataset
 
@@ -40,9 +40,9 @@ funciones puras de `src/commands/gsa.cpp`:
 - `--level` necesita `--to`, y `--to` solo admite una URL `zfsm://`.
 - Dos programaciones activadas del mismo pool no pueden solaparse si una es recursiva
   (`isValidSet`).
-- Un destino `zfsm://local/…` escrito desde otra máquina se reescribe con el nombre del
-  cliente (`targetForScheduleMachine`): «local» para el daemon que lo ejecuta sería él
-  mismo.
+- Un destino que es la conexión LOCAL del cliente, en una programación de otra máquina, se
+  guarda con el nombre de la máquina del cliente (`targetForScheduleMachine`), que es como
+  `peers --push` se la entrega al daemon que la ejecuta.
 
 ## Ejecución en el daemon
 
@@ -53,14 +53,27 @@ El daemon repasa las programaciones cada cinco minutos (`kGsaPasadaSegs`, en
    ha cambiado desde el último snapshot de **esa misma clase** (`written` = 0), no crea
    otro: renombra el anterior, para no gastar retención en algo que no aporta. Con
    `atime=on`, leer ficheros ya cuenta como cambio.
-2. **Poda del origen** por clase. Nunca borra la base de la nivelación, aunque quede
-   fuera de la retención: así un destino caído varios días se pone al día solo.
+2. **Poda del origen** por clase. No borra lo que otra máquina retiene como base de su
+   copia (un `zfs hold` `zfsmgr-pull:…`, ver «Traer»). La base de la nivelación depende de
+   cómo se nivela:
+   - **recursiva** (`send -R`, que no puede partir de un bookmark): el snapshot base no se
+     borra nunca, aunque quede fuera de la retención;
+   - **no recursiva**: tras cada nivelación buena queda en el origen el bookmark
+     `ds#zfsmgr-level:<conexión>:<dataset destino con «:» en vez de «/»>` en el snapshot
+     enviado. Mientras ese bookmark exista y tenga el guid de la base, la poda ya no protege el
+     snapshot; sin él, lo protege como en la recursiva.
+
+   Así un destino caído varios días se pone al día solo.
 3. **Nivelación**, si `schedule-level=on`. Va aparte, como **trabajo** `gsa-level` del
-   daemon (`decideLevel`), con un máximo de dos a la vez. Busca el último snapshot común
-   **por guid** (no por nombre, porque el origen renombra), envía con `zfs send -I` al
-   daemon del destino y poda allí los snapshots programados que el origen ya no tiene. Los
-   snapshots manuales del destino no se tocan, y si el destino tiene snapshots propios
-   posteriores al común no se envía nada, porque `zfs recv -F` los destruiría.
+   daemon (`decideLevel`), con un máximo de dos a la vez (`kGsaNivMax`). Busca el último
+   punto común **por guid** (no por nombre, porque el origen renombra) con `planLevel`, envía
+   con `zfs send -I @base` al daemon del destino y poda allí los snapshots programados que el
+   origen ya no tiene. Si el origen ya solo guarda esa base como **bookmark** (cualquiera, no
+   solo el `zfsmgr-level:`; no en la recursiva), envía `-i #base` hasta el primer snapshot
+   posterior (el «puente») y desde él `-I @puente` hasta el último, para no perder ninguno
+   intermedio. Los snapshots manuales del destino no se tocan, y si el destino tiene
+   snapshots propios posteriores al común no se envía nada, porque `zfs recv -F` los
+   destruiría.
 
 Para nivelar, el daemon del origen tiene que llegar por su cuenta al del destino:
 
@@ -92,14 +105,24 @@ schedule --release-puller <etiqueta>    # soltar la base de una copia que ya no 
   nuevo, lanza un trabajo `gsa-pull` (`gsaTrae`):
   - trae cada dataset con snapshots GSA uno a uno, **sin `-R`**. Así `recv -F` solo deshace
     cambios locales y nunca borra los snapshots antiguos que el destino guarda de más;
+  - si el origen ya podó el snapshot base pero conserva su bookmark, trae `-i #base` hasta el
+    puente y `-I @puente` hasta el último, como la nivelación;
   - lo nuevo llega con `canmount=noauto`;
   - repite por guid los renombrados del origen;
   - después poda con la retención propia del destino, sin pasar nunca de la base.
 - **El flujo** (`--zfs-send-stream`) viaja por la conexión TLS que abre el destino: no hace
   falta un puerto abierto en él, ni que el origen sepa su dirección.
-- **La base de cada copia** queda retenida en el origen con un `zfs hold`
-  (`zfsmgr-pull:<uid>:<dataset>`). La poda y el renombrado del origen no la tocan, así que una
-  copia apagada más días que la retención del origen se pone al día sola.
+- **La base de cada copia** queda en el origen como **bookmark**
+  `ds#zfsmgr-pull:<uid de la máquina que trae>:<dataset local con «:» en vez de «/»>`, en el
+  último snapshot traído. Un bookmark no retiene datos: la poda del origen sigue su retención,
+  y una copia apagada más días que esa retención se pone al día sola desde el bookmark. Durante
+  la traída el snapshot que se envía lleva además un `zfs hold` con la etiqueta
+  `zfsmgr-pull:<uid>:<dataset>`, para que la poda ni el renombrado se lo lleven a medias; con
+  el bookmark ya puesto se sueltan todos los holds de esa copia. Si el bookmark no se pudo
+  crear, el último snapshot se queda retenido, como antes.
+- **`schedule --pullers`** (`--dump-gsa-pullers`) lista esos bookmarks —y los holds de una
+  traída en curso o cortada—; **`--release-puller <etiqueta>`** destruye el bookmark de esa
+  copia y suelta sus holds.
 - **La primera traída** puede ir a un dataset que ya existe si está vacío (sin snapshots, sin
   hijos, menos de 1 MB); su programación se vuelve a poner después.
 - **Al escribir** la programación, el CLI comprueba lo que la primera pasada solo descubriría:
@@ -112,8 +135,11 @@ schedule --release-puller <etiqueta>    # soltar la base de una copia que ya no 
   - el espacio alcanza (solo un aviso).
 - **Credencial limitada:** `peers --push --role pull` entrega a la máquina de copias el
   certificado `puller.crt` de cada máquina en vez del completo. El daemon decide el rol por
-  coincidencia exacta del certificado y con ese solo atiende mirar, enviar el flujo y retener
-  o soltar sus propias bases. Una copia comprometida no puede borrar el origen.
+  coincidencia exacta del certificado y con ese solo atiende (`pullerMayCall`, en
+  `src/commands/peers.cpp`): mirar (`--health`, la lista de datasets, holds, y los guid de
+  snapshots y bookmarks), enviar el flujo, poner y soltar holds con etiqueta `zfsmgr-pull:`, y
+  crear o destruir —sin banderas— solo bookmarks `#zfsmgr-pull:`. Una copia comprometida no
+  puede borrar el origen.
 
 ## Estado y observabilidad
 

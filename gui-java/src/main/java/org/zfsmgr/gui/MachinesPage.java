@@ -1033,8 +1033,8 @@ public final class MachinesPage extends JPanel {
             row.add(new JLabel(has ? StatusModel.keepText(keep) : L("none", "ninguno")), BorderLayout.CENTER);
             row.add(button(has ? L("Change…", "Cambiar…") : L("Schedule…", "Programar…"), () -> {
                 String flags = Dialogs.askKeep(this, L("Automatic snapshots", "Snapshots automáticos"),
-                        L("How many of each are kept; the older ones are deleted. All at 0: none are taken.",
-                          "Cuántos de cada se guardan; los más viejos se borran. Todos a 0: no se hace ninguno."), k);
+                        L("How many of each are kept; the older ones are deleted. At least one has to be above 0.",
+                          "Cuántos de cada se guardan; los más viejos se borran. Al menos uno tiene que ser mayor que 0."), k);
                 if (flags != null) {
                     act("schedule " + flags + " --on " + url(machine, dataset), L("Schedule changed.", "Programación cambiada."), false, null);
                 }
@@ -1508,8 +1508,8 @@ public final class MachinesPage extends JPanel {
 
         // ── Name and place.
         w.add(section(L("Name and place", "Nombre y sitio")));
-        w.add(note(L("Renaming keeps its snapshots and copies. Writing another parent moves it inside the same pool.",
-                "Renombrar conserva sus snapshots y copias. Escribir otro padre lo mueve dentro del mismo pool.")));
+        w.add(note(L("Renaming keeps its snapshots and its own schedule. A copy set up elsewhere that names it —a machine that pulls it, or a schedule that sends to it— still uses the old name and stops working. Writing another parent moves it inside the same pool.",
+                "Renombrar conserva sus snapshots y su propia programación. Una copia preparada en otro sitio que lo nombra —una máquina que lo trae, o una programación que envía a él— sigue usando el nombre viejo y deja de funcionar. Escribir otro padre lo mueve dentro del mismo pool.")));
         w.add(Ui.row(button(L("Rename or move…", "Renombrar o mover…"), () -> {
             String v = Ui.askLine(this, L("Rename", "Renombrar"), L("New full name (pool/…/name):", "Nombre completo nuevo (pool/…/nombre):"), dataset);
             if (v == null || v.equals(dataset)) {
@@ -1659,8 +1659,8 @@ public final class MachinesPage extends JPanel {
 
         // ── A snapshot to another dataset (zfs send | zfs receive, as a job).
         w.add(section(L("Send a snapshot", "Enviar un snapshot")));
-        w.add(note(L("Once, by hand. For a copy that keeps itself up to date there is «Copy…» in the summary.",
-                "Una vez, a mano. Para una copia que se mantenga al día está «Copiar…» en el resumen.")));
+        w.add(note(L("Once, by hand. For a copy that keeps itself up to date there is «Copy…» in the summary. Neither end can be a Windows machine: snapshots are not sent to or from Windows; its files can be synced below.",
+                "Una vez, a mano. Para una copia que se mantenga al día está «Copiar…» en el resumen. Ninguno de los dos extremos puede ser una máquina Windows: los snapshots no se envían a Windows ni desde él; sus ficheros sí se pueden sincronizar abajo.")));
         {
             JComboBox<String> snap = new JComboBox<>(snaps.toArray(new String[0]));
             JComboBox<NewCopyWizard.Item<String>> to = machinesBox(machine);

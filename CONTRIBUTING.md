@@ -47,7 +47,9 @@ goes in `src/base` or `src/commands`, with a test.
 ## Testing
 
 - `cmake --build builds/linux && (cd builds/linux && ctest)`.
-- `./scripts/buildall-cross.sh` compiles every platform (Linux, Windows, macOS, FreeBSD). The
-  GitHub CI also builds with MSVC, which catches things MinGW lets through.
+- `./scripts/buildall-cross.sh` compiles every platform (Linux, Windows, macOS, FreeBSD) on
+  this host and packages the release `.jar`. The GitHub CI builds and tests on Linux only: the
+  CLI and the agent (`ctest`), the Java interface (`mvn package`), the format of the changed
+  lines and `scripts/revisa_castellano.py`.
 - The battery, `scripts/prueba_cli.py`, for anything the CLI or the agent does.
 - A new test should fail when the code it covers is broken: break it once and watch.

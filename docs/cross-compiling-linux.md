@@ -87,8 +87,10 @@ Build local multiplaforma (fc16):
 ./scripts/buildall-cross.sh --platforms linux,windows,freebsd,macos --macos-arches amd64,arm64
 ```
 
-Esto deja en `builds/artifacts/<timestamp>/` los dos zip de la versión (`scripts/empaqueta.sh`),
-y los agentes en `builds/agents/<plataforma>/`.
+Esto deja en `builds/artifacts/<timestamp>/` el paquete de la versión, `zfsmgr-<versión>.jar`
+y su `.sha256` (`scripts/empaqueta.sh`: el CLI y el agente de las cinco plataformas, la
+interfaz Java y un instalador por sistema; el `.jar` es también un zip), y los agentes en
+`builds/agents/<plataforma>/`, de donde los toma `install-daemon`.
 
 ## Variables de entorno
 

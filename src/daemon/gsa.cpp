@@ -2311,7 +2311,8 @@ GsaNivelado gsaTrae(const std::string& ds, const GsaProgramacion& p, bool soloMi
         }
         arbol[suyo].push_back({creado, {c[0].substr(arroba + 1), trim(c[1])}});
     }
-    // The hold that keeps each base on the source while this machine is away.
+    // The hold taken on the source for the length of a transfer, and the bookmark that keeps
+    // each base there afterwards, while this machine is away.
     const std::string etiqueta = std::string(G::kPullHoldPrefix) + detectMachineUuid() + ":" + ds;
     const std::string miMarca = G::pullBookmarkName(detectMachineUuid(), ds);
     bool algoQueTraer = false;

@@ -54,8 +54,9 @@ La gramática tiene dos partes, y conviene no mezclarlas porque se implementan d
 ```lex
 %%
 [ \t]+                       /* separador, se descarta */
-"#"[A-Za-z][A-Za-z0-9_-]*    return SECCION;      /* +content, +properties */
+"+"[A-Za-z][A-Za-z0-9_-]*    return SECCION;      /* +content, +properties */
 "@"[^ \t/@#]+                return INSTANTANEA;  /* @ayer */
+"#"[^ \t/@#]+                return BOOKMARK;     /* #base: un bookmark de ZFS */
 "--"[a-z][a-z0-9-]*          return OPCION_LARGA; /* --delete, --on */
 "-"[A-Za-z]+                 return OPCION_CORTA; /* -r, -rf */
 "zfsm://"                    return ESQUEMA;
@@ -65,6 +66,11 @@ La gramática tiene dos partes, y conviene no mezclarlas porque se implementan d
 '([^'\\]|\\.)*'              return PALABRA;
 %%
 ```
+
+(Boceto de diseño. El léxico construido, `src/cli/gramatica.l`, reconoce como URL lo que
+empieza por `zfsm://`, lleva una barra, empieza por `@` o `#`, o es `.`, `..` o `-`; una
+sección suelta como `+content` llega como palabra y la resuelve `resuelve()`. La marca de
+sección fue `#` hasta 2027-01-01: ahora es `+`, y `#` nombra un bookmark, como en ZFS.)
 
 Tres notas que no son obvias:
 
@@ -256,8 +262,8 @@ minúsculas y los nombres ZFS no. Conviene escribirlo, porque no está en ningú
 
 ## Estado de la migración
 
-El mecanismo está puesto: `Objetivo` y `Ranura` en `ayuda.h`, y `prepara()` en `shell.cpp`
-como preámbulo único. Se mide con:
+El mecanismo está puesto: `Objetivo` y `Ranura` en `ayuda.h`, y `prepara()` en
+`shell_core.cpp` como preámbulo único. Se mide con:
 
 ```sh
 python3 scripts/revisa_firmas_cli.py     # sale con error si queda alguna orden muda
@@ -275,8 +281,8 @@ Tandas cerradas:
    `hold`, `release`, `get`, `set`, `refresh`, `connect`, `disconnect`, `edit`—. Aquí
    aparecieron las ranuras de texto y de propiedad, y con ellas la regla de precedencia.
 
-Van **28 de 46**, con **0 mudas**. Las 18 restantes resuelven su destino a mano; ninguna es
-muda, pero cada una lleva su criterio.
+Aquella tanda dejó **28 de 46**. Hoy pasan **las 63** órdenes por el preámbulo único, con
+**0 mudas** y ninguna que resuelva su destino a mano (`scripts/revisa_firmas_cli.py`).
 
 ### Quién se queda el primer argumento suelto
 
@@ -336,17 +342,17 @@ Se descartó: la gramática se lee peor y, sobre todo, **cambiar la sintaxis de 
 obligaba a averiguar antes qué otras usaban su misma forma** y decidir si había que
 partirla. Con una regla por orden, tocar `scrub` es editar la línea de `scrub`. Es más
 largo y compensa.
-- `src/cli/generado/` — lo generado, en el repositorio: el agente y la interfaz se cruzan
-  dentro de un contenedor y exigir bison/flex allí sería una dependencia a cambio de nada.
-  Se regenera con `scripts/genera_gramatica.sh`.
+- `src/cli/generado/` — lo generado, en el repositorio: así compilar para las cinco
+  plataformas no exige bison/flex en ninguna. Se regenera con `scripts/genera_gramatica.sh`.
 
 ### Lo que la gramática cambió del lenguaje
 
 - **El destino posicional es una URL**, salvo en las órdenes de conexión, donde una máquina
   se nombra por su identificador. Es lo que ya se había decidido con `flush /conn/pool`.
 - **Las órdenes cuya ranura también acepta una URL no llevan destino posicional**: `clear`,
-  `trim`, `initialize`, `rsync`, `copy`, `diff`, `todir`, `fromdir`, `create`. Su destino va
-  por `--on`. No es una limitación arbitraria: es la ambigüedad que bison señaló.
+  `trim`, `initialize`, `rsync`, `send`, `diff`, `todir`, `fromdir`, `create`. Su destino va
+  por `--on` (o `--from`). Por eso `clear tank` es el vdev «tank» del pool actual, y el pool se
+  nombra con `clear --on tank`. No es una limitación arbitraria: es la ambigüedad que bison señaló.
 - **`get /local/tank/x compression` ahora se puede escribir**, y antes no: con las reglas a
   mano la ranura de texto se tragaba el destino y había que usar `--on`.
 
@@ -360,7 +366,7 @@ Lo que queda de `prepara()` es lo único que no es sintaxis: convertir el texto 
 en una URL y comprobar que el nodo es del tipo que la orden pide. Treinta líneas de reglas
 de precedencia se fueron con la consulta al daemon que necesitaban.
 
-Las 46 órdenes pasan por ahí: `scripts/revisa_firmas_cli.py` lo mide.
+Las 63 órdenes pasan por ahí: `scripts/revisa_firmas_cli.py` lo mide.
 
 **Los mensajes de error salen ahora del catálogo.** Antes cada orden llevaba su propio
 texto de «uso:» escrito a mano, y por eso unas lo tenían y otras no. Ahora un fallo de
@@ -395,7 +401,7 @@ Tres cosas que se aprendieron poniéndolas:
 - **Van DELANTE del nombre.** Detrás, `zpool` las toma por dispositivos o las ignora sin
   decir nada: `zpool trim pruebacli -r 100M` se tragó el ritmo en silencio.
 - **Las de `zfs send` no las guarda el catálogo del intérprete sino la capa base**
-  (`zfsprops::banderasDeSend`), porque quien tiene que hacer cumplir la lista es el
+  (`zfsprops::sendFlagCatalog`), porque quien tiene que hacer cumplir la lista es el
   **daemon**: es él quien ejecuta el `zfs send` con privilegios. `--flags` era texto libre
   que se troceaba por espacios y se metía tal cual en ese argv, así que
   `--flags "tank/otro@ayer"` sacaba por el socket un dataset que nadie había pedido.
@@ -417,7 +423,7 @@ cuanto se volvió alcanzable el intérprete se caía al construir los nombres.
 
 ### Lo que se comprueba solo
 
-`scripts/revisa_firmas_cli.py` compara las 46 órdenes entre sí, que es donde se ven los
+`scripts/revisa_firmas_cli.py` compara las 63 órdenes entre sí, que es donde se ven los
 fallos que no se ven mirando una:
 
 - `--mudas`: órdenes que resuelven su destino a mano y pueden ignorar argumentos.
@@ -463,6 +469,11 @@ gramática ya estaría escrita y pasar a yacc sería mecánico.
 
 ## `ls` sobre un pool enseña también su dataset raíz (2026-08-22)
 
+> **Retirado.** Confundía: al entrar en un pool aparecía él mismo junto a sus hijos. Hoy
+> `ls` de una conexión da cada pool en una fila con las dos mitades —columnas de pool y de su
+> dataset raíz (tipo, usado, compresión, montado, punto de montaje)— y `ls` de un pool solo
+> lista sus hijos, snapshots y bookmarks (`shell_listing.cpp`). Lo que sigue es la historia.
+
 Un pool **es también un dataset**: el raíz. Y era el único que el intérprete no enseñaba en
 ninguna parte.
 
@@ -493,13 +504,13 @@ repite nada, se rellena un hueco.
 El nombre va tal cual —«wls», no «.»— porque es el nombre real del dataset y así se puede
 copiar a otra orden.
 
-Es además el modelo que el servidor web ya seguía: allí el nodo del pool va **fundido** con
-su dataset raíz, y los hijos de éste cuelgan directamente del pool.
+Era además el modelo que seguía el servidor web, ya retirado: allí el nodo del pool iba
+**fundido** con su dataset raíz.
 
 ## Patrones en las URL (2026-10-10)
 
 `*`, `?`, `[abc]`/`[a-z]`/`[!x]` y `{a,b*}` en cualquier tramo de una URL: conexión, pool,
-dataset, `@instantánea` y el detalle de `+properties` y `+content`. Ninguno cruza `/`, y
+dataset, `@instantánea`, `#bookmark` y el detalle de `+properties`, `+content` y `+path`. Ninguno cruza `/`, y
 las llaves no pueden contenerla (`zfsm://{unib,freebsd}/*`, no `{unib/ppal,…}`).
 
 **Léxico.** Un grupo `{…}` es UNA pieza aunque lleve espacios —`{a*, b*}`, como se escribe
@@ -511,14 +522,14 @@ expansión se hace sobre el texto TODAVÍA CODIFICADO, antes de `resuelve()`: un
 descodificados, `%2A` y `*` ya no se distinguen. (Las comillas NO lo hacen literal: el
 léxico las quita igual en un valor de propiedad que en un destino, y no sabe cuál es.)
 
-**Qué hace cada orden** está en una sola tabla, `reglasDePatron()` en `shell.cpp`:
+**Qué hace cada orden** está en una sola tabla, `reglasDePatron()` en `shell_patterns.cpp`:
 
 | política | órdenes | qué hace |
 |---|---|---|
 | filtra | `ls` | el ÚLTIMO tramo filtra las filas del listado de su padre (`ls -d`, no la shell); un tramo intermedio multiplica los destinos |
 | uno | `cd`, `send`, `diff` | solo si casa exactamente uno; en `send` el último tramo del destino puede no existir aún (`send tank/cop*/nuevo`: el patrón elige la madre) |
-| varios | `get`, `info`, `status`, `history`, `holds`, `schedules`, `log`, `jobs`, `peers`, `devices`, `refresh`, `connect`, `disconnect` | cada destino; las tablas se juntan en una con la columna DESTINO (`target` en tsv/json) |
-| varios-modifica | `destroy`, `set`, `mount`, `unmount`, `hold`, `release`, `scrub`, `install-daemon` | patrón SOLO en el último tramo y en la clase de pieza que la orden permita; la lista exacta SIEMPRE, confirmación salvo `-y`, `--check` para verla sin tocar nada |
+| varios | `get`, `info`, `status`, `history`, `holds`, `schedules`, `overview`, `probe`, `log`, `jobs`, `peers`, `devices`, `refresh`, `connect`, `disconnect` | cada destino; las tablas se juntan en una con la columna DESTINO (`target` en tsv/json) |
+| varios-modifica | `destroy`, `set`, `inherit`, `mount`, `unmount`, `hold`, `release`, `scrub`, `install-daemon`, `install-package` | patrón SOLO en el último tramo y en la clase de pieza que la orden permita (`destroy`: hijo, snapshot o bookmark); la lista exacta SIEMPRE, confirmación salvo `-y` —en `destroy`, escribiendo cuántos son, y sin pregunta con `-n`—, `--check` para verla sin tocar nada |
 
 Las que no están en la tabla rechazan un patrón en el destino. Sin coincidencias es un
 error, nunca se pasa el patrón tal cual a la orden.

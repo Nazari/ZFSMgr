@@ -65,7 +65,7 @@ Uso: install-windows.cmd [-CliOnly] [-WithDaemon] [-NoDaemon] [-Force] [-Quiet] 
   -Force        Actualiza el daemon aunque tenga trabajos en curso (se cortan)
   -Quiet        Sin preguntas ni ventanas del instalador (anade zfsmgr-cli al PATH)
   -DryRun       Dice lo que haria, sin tocar nada
-  -Uninstall    Quita ZFSMgr. La configuracion de %APPDATA%\ZFSMgr no se toca
+  -Uninstall    Quita ZFSMgr. La configuracion de %USERPROFILE%\.config\ZFSMgr no se toca
 "@
     } else {
         @"
@@ -77,7 +77,7 @@ Usage: install-windows.cmd [-CliOnly] [-WithDaemon] [-NoDaemon] [-Force] [-Quiet
   -Force        Update the daemon even with jobs in progress (they are cut)
   -Quiet        No questions and no installer windows (adds zfsmgr-cli to the PATH)
   -DryRun       Say what would be done, touching nothing
-  -Uninstall    Remove ZFSMgr. The configuration in %APPDATA%\ZFSMgr is not touched
+  -Uninstall    Remove ZFSMgr. The configuration in %USERPROFILE%\.config\ZFSMgr is not touched
 "@
     }
     exit 0
@@ -158,7 +158,7 @@ if ($Uninstall) {
     }
     if (Test-Path $Shortcut) { Run { Remove-Item -Force $Shortcut } "delete $Shortcut" }
     Remove-FromPath $Bin
-    Log (T 'hecho. La configuracion de %APPDATA%\ZFSMgr NO se toca.' 'done. The configuration in %APPDATA%\ZFSMgr is NOT touched.')
+    Log (T 'hecho. La configuracion de %USERPROFILE%\.config\ZFSMgr NO se toca.' 'done. The configuration in %USERPROFILE%\.config\ZFSMgr is NOT touched.')
     exit 0
 }
 

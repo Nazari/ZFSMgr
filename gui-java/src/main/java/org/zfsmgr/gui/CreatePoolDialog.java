@@ -57,9 +57,9 @@ public final class CreatePoolDialog extends JDialog {
             {"", L("Separate disks: all the space, no redundancy", "Discos sueltos: todo el espacio, sin redundancia")},
             {"mirror", L("Mirror: every disk holds everything; survives all but one failing",
                          "Espejo: cada disco lo guarda todo; aguanta que fallen todos menos uno")},
-            {"raidz1", L("raidz1: survives one disk failing (3 disks or more)", "raidz1: aguanta que falle un disco (3 discos o más)")},
-            {"raidz2", L("raidz2: survives two failing (4 or more)", "raidz2: aguanta que fallen dos (4 o más)")},
-            {"raidz3", L("raidz3: survives three failing (5 or more)", "raidz3: aguanta que fallen tres (5 o más)")}};
+            {"raidz1", L("raidz1: survives one disk failing (2 disks or more)", "raidz1: aguanta que falle un disco (2 discos o más)")},
+            {"raidz2", L("raidz2: survives two failing (3 or more)", "raidz2: aguanta que fallen dos (3 o más)")},
+            {"raidz3", L("raidz3: survives three failing (4 or more)", "raidz3: aguanta que fallen tres (4 o más)")}};
         for (String[] l : layouts) {
             layout.addItem(new NewCopyWizard.Item<>(l[1], l[0]));
         }

@@ -1,6 +1,8 @@
 # Una sola configuración para toda la red
 
-Estado: **implementado** (fases 1–3), pendiente de ponerlo en marcha en la red real. Decisiones del usuario del 2026-11-24:
+Estado: **implementado** (fases 1–3) y en marcha: la red real se sembró desde fc16 el 2026-11-24
+(`network seed`) y los demás ordenadores se unen con `network join`. Decisiones del usuario del
+2026-11-24:
 
 - La configuración es de la RED, no de cada máquina: la misma visión desde cualquier ordenador.
 - Los secretos, cifrados, se guardan en todos los daemons.
@@ -8,7 +10,8 @@ Estado: **implementado** (fases 1–3), pendiente de ponerlo en marcha en la red
 
 ## El problema
 
-Hoy cada ordenador tiene su `~/.config/ZFSMgr/config.json` y su `trust-store.json`:
+Antes de la red, cada ordenador tenía su `~/.config/ZFSMgr/config.json` y su `trust-store.json`
+(y sin sembrar una red, sigue siendo así):
 
 - fc16 ve 6 máquinas, MMEla 3, a1278 2; unib tiene una configuración antigua sin migrar.
 - Las llaves FIDO2 están registradas solo en fc16: en MMEla no sirven.
@@ -32,7 +35,7 @@ llegue, guarda una copia local y escribe los cambios en uno, que los propaga a l
   "revision": 42,
   "written_by": "<uid de la máquina del cliente que escribió>",
   "written_at": 1795520000,
-  "master": { "slots": [ … ], "salt": "…", "check": "…" },
+  "master": { "version": …, "slots": [ … ], "fido_salt": "…", "check": "…" },
   "machines": [
     {
       "uid": "c5aa63e237974d848427b62b044ae5a5",
@@ -42,7 +45,8 @@ llegue, guarda una copia local y escribe los cambios en uno, que los propaga a l
       "ssh": { "user": "linarese", "port": 22, "family": "auto" },
       "sudo": true,
       "secrets": { "password": "<cifrado con la clave de datos>" },
-      "tls": { "server_cert": "…", "client_cert": "…", "client_key": "<cifrado>" }
+      "tls": { "port": 47653, "server_cert": "<cifrado>", "client_cert": "<cifrado>",
+               "client_key": "<cifrado>" }
     }
   ],
   "mac": "<HMAC del documento con una clave derivada de la clave de datos>"
@@ -57,16 +61,21 @@ llegue, guarda una copia local y escribe los cambios en uno, que los propaga a l
 - **`addresses`**: varias, en orden. Cada cliente usa la primera que le responde: desde fc16,
   FreeB es `192.168.122.119`; desde MMEla, `freeb`. Se acaba «arreglar la dirección en un sitio y
   repartirla».
-- **Secretos** (contraseña SSH/sudo, clave privada TLS de cliente): cifrados con la clave de datos,
-  como hoy. Un daemon guarda un bloque que **no puede leer**: sin la maestra o una llave, root en
+- **Secretos** (contraseña SSH/sudo y el material TLS: los dos certificados y la clave privada de
+  cliente): cifrados con la clave de datos (`encv1$…`); `fromJson` rechaza un documento con un
+  secreto en claro. Un daemon guarda un bloque que **no puede leer**: sin la maestra o una llave, root en
   cualquier máquina solo ve texto cifrado.
 
-### Local a cada ordenador (`~/.config/ZFSMgr/local.json`)
+### Local a cada ordenador (`~/.config/ZFSMgr/network/`)
 
-- **La copia en caché** del último documento de red visto (para arrancar sin red y deprisa).
-- **Rutas de claves SSH** por máquina (dependen del sistema y del usuario de este ordenador).
-- **Dirección preferida** por máquina, si se quiere forzar una (si no, la primera que responde).
-- **Preferencias de la interfaz**: idioma, modo avanzado, árbol expandido…
+- **`network.json`**: la copia del último documento de red adoptado, firmado tal como lo sirven
+  los daemons (para arrancar sin red y deprisa).
+- **`local.json`**: `key_paths` (ruta de la clave SSH por `uid`: depende del sistema y del
+  usuario de este ordenador) y `preferred_address` (la dirección que este ordenador prueba
+  primero por `uid`; al arrancar se guarda la primera que responde).
+- **`config.json` y `trust-store.json`**: la materialización del documento (ver 3b).
+- Las preferencias de la interfaz no son de la red: la interfaz Java las guarda en sus
+  `java.util.prefs`, y el idioma del CLI sale de `app.language` de `config.json`.
 - **«Esta máquina»** ya no es una conexión aparte: es la de la red cuyo `uid` coincide con el de
   este ordenador (o ninguna, en un portátil sin ZFS: el modo cliente de la fase A).
 
@@ -83,27 +92,37 @@ cliente le mande—. Por eso:
 - **Sin vuelta atrás**: el cliente rechaza una revisión MENOR que la de su copia (un daemon que
   sirva un documento viejo, válido pero superado). El HMAC cubre la revisión.
 
-Los daemons validan solo la forma (JSON, tamaño, revisión mayor que la suya): no tienen la clave
-para más.
+Los daemons validan solo la forma (`network::fromJson`: JSON, esquema 1, `uid` y nombre únicos,
+ningún secreto en claro; como mucho 2 MB en base64; revisión ≥ 1 y un `mac`) y las revisiones:
+no tienen la clave para más.
 
 ## Guardar y propagar
 
 ### En el daemon
 
 - Fichero `/etc/zfsmgr/network.json` (Windows: `C:\ProgramData\ZFSMgr\agent\network.json`),
-  solo root, escritura atómica.
-- Verbos nuevos (`serve.cpp`, tabla única):
-  - `--net-get` → el documento, o vacío si no tiene.
+  solo root (0600), escritura atómica. Las 5 revisiones anteriores se guardan al lado, en
+  `network.d/rev-<n>.json`: un daemon asaltado podría servir basura con una revisión mayor —los
+  clientes la rechazan— y la buena tiene que seguir en algún sitio.
+- Verbos (`src/daemon/netconfig.cpp`; los atiende el propio servidor, tabla `kDaemonVerbs` de
+  `serve.cpp`):
+  - `--net-get` → `REVISION=`, `MAC=` y, si tiene documento, `DOC=` (base64). `REVISION=0`:
+    ninguno todavía.
   - `--net-put <revisión-base> <documento-base64>` → lo acepta solo si `revisión-base` es la que
     tiene (comparar-e-intercambiar) y la nueva es mayor; si no, `net_conflict` con la suya.
-- Al aceptar uno nuevo, lo **empuja a los demás daemons** con las llaves que ya tienen (las de
-  `peers`). Al arrancar, y cada pocos minutos, **pregunta la revisión** a los demás y se trae la
-  mayor. Una máquina que estuvo apagada se pone al día sola.
+  - `--net-offer <documento-base64>` → el de otro daemon: se queda con él si gana
+    (`network::offeredWins`: revisión mayor; a igual revisión y distinto contenido, el `mac`
+    mayor, para que todos acaben con el mismo). Contesta `ADOPTED=0|1` y `REVISION=`.
+- Lo que acepta o adopta lo **ofrece a los demás daemons** (`--net-offer`, en un hilo aparte) con
+  las credenciales que ya tienen (las de `peers`). Un hilo, a los 20 s de arrancar y luego cada 5
+  minutos, pregunta a cada par (`--net-get`) y se trae la suya si gana, o le ofrece la propia si
+  la del otro va por detrás. Una máquina que estuvo apagada se pone al día sola.
 
 ### En el cliente
 
-- Al arrancar: la copia local, y en segundo plano `--net-get` a las máquinas a las que llega; si
-  alguna tiene una revisión mayor y su HMAC verifica, se adopta y se guarda.
+- Al arrancar, tras abrir la maestra: la copia local, y `--net-get` a las máquinas a las que
+  llega; si alguna tiene una revisión mayor y su HMAC verifica (`network::judge`), se adopta y se
+  rematerializa. Uno que no verifica se rechaza diciendo de qué daemon vino.
 - Al cambiar algo (añadir máquina, cambiar dirección, contraseña de sudo, registrar una llave):
   se escribe en UN daemon con `--net-put` sobre la revisión que se tenía. Si otro escribió antes
   (`net_conflict`), se trae la nueva, se vuelve a aplicar el cambio y se reintenta: dos cambios a
@@ -111,16 +130,19 @@ para más.
 
 ## Altas
 
-- **La primera máquina de la red**: el primer `create` sobre una configuración vacía crea la red
-  (clave de datos nueva, contraseña maestra) y, en cuanto su daemon está instalado, le escribe el
-  documento.
-- **Añadir una máquina**: como hoy (SSH, instalar daemon) + el documento nuevo se escribe y se
-  propaga + las llaves (`Keys`, ya automáticas en la interfaz).
-- **Un ordenador nuevo** (p. ej. un portátil sin ZFS): necesita llegar a UN daemon y la contraseña
-  maestra o una llave. Hoy eso exige SSH a esa máquina; con la **fase B** (TLS directo con
-  certificado de cliente propio) bastará con autorizarlo desde un ordenador que ya esté dentro.
+- **Crear la red**: `zfsmgr-cli network seed` en un ordenador sube su configuración —con su
+  contraseña maestra y sus llaves— a todos los daemons a los que llega, que no pueden tener
+  ninguna todavía, y ese ordenador se une. Sin sembrar, no hay red: cada ordenador sigue con su
+  configuración.
+- **Añadir una máquina**: se crea la conexión (SSH) y se instala su daemon; el cambio se publica
+  en cuanto el daemon da su `uid` (hasta entonces queda solo en este ordenador y se avisa). Las
+  credenciales entre daemons siguen siendo cosa de `peers --push`.
+- **Un ordenador nuevo** (p. ej. un portátil sin ZFS): `zfsmgr-cli network join`, que necesita
+  llegar a UN daemon con la configuración que ya tiene y la contraseña maestra de la red. Hoy eso
+  exige SSH a esa máquina; con la **fase B** (TLS directo con certificado de cliente propio)
+  bastaría con autorizarlo desde un ordenador que ya esté dentro.
 
-## Migración (una vez; sin compatibilidad hacia atrás)
+## Migración (una vez; sin compatibilidad hacia atrás) — hecha
 
 Decisión del usuario (2026-11-24): **la configuración válida es la de fc16** para toda la red. No
 hay asistente ni mezcla: el documento de red se construye a partir de `config.json` y
@@ -158,8 +180,9 @@ propia, se llama por su nombre de red.
   primera; la dirección preferida de `local.json` no es un cambio de la red—, se sube la revisión,
   se firma y `--net-put`; con `net_conflict`, se repite. Al arrancar, tras abrir la maestra, se
   pregunta a los daemons por una revisión mayor (`judge`) y se rematerializa.
-  - Una máquina recién creada sin `uid` (sin daemon todavía) queda en `local.json` como
-    pendiente hasta que su daemon dé el `uid`.
+  - Una conexión recién creada sin `uid` (sin daemon todavía) no puede entrar en la red: se
+    conserva en el `config.json` materializado de este ordenador (al rematerializar no se
+    pierde) y se avisa hasta que su daemon dé el `uid` y se publique.
 - **3c (hecha, c76e19b)**: `network seed` (fc16 sube su configuración) y `network join` (los demás descargan,
   abren con la maestra de la red y conservan solo `local.json`: rutas de claves por `uid`).
 - **3d (hecha, 37fec34)**: sin `local`: la conexión de este ordenador se llama como él también

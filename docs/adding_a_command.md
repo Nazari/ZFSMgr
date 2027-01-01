@@ -62,43 +62,48 @@ which is a far worse error to read than not having asked.
 > gained an argument, the client that did not hear about it did not fail to compile — it
 > failed at run time, against a machine, and with luck.
 
-## 2. The verb in the agent — **both branches**
+## 2. The verb in the agent: `src/daemon/verbs.cpp`
 
-`src/daemon/daemon_main.cpp` dispatches the same verb in two entirely separate places:
-
-- The **RPC branch**, which serves clients over the socket. Near line 7427 in the current
-  tree; look for other `if (cmd == "--dump-...")` and add yours alongside.
-- The **CLI branch**, which serves `zfsmgr_agent --dump-zpool-history tank` typed by hand.
-  Near line 9416.
+The agent has two doors, the RPC (clients over the mTLS socket) and the command line
+(`zfsmgr-agent --dump-zpool-history tank` typed by hand on the machine), and **one verb
+table** serves both: `tablaDeVerbos()` in `src/daemon/verbs.cpp`. Add your verb there:
 
 ```cpp
-// RPC branch — returns a struct
-if (cmd == "--dump-zpool-history") {
-    if (params.size() < 1) {
+t.pon({"--dump-zpool-history"}, [](const Peticion& p) -> ExecResult {
+    ExecResult r;
+    if (p.params.size() < 1) {
         r.rc = 2;
-        r.err = std::string("usage: ") + argv0 + " --dump-zpool-history <pool>\n";
+        ponCodigo(r, "usage", {std::string(p.argv0) + " --dump-zpool-history <pool>"});
         return r;
     }
-    ...
-}
-
-// CLI branch — writes to stdout and returns an exit code
-if (cmd == "--dump-zpool-history") {
-    if (args.size() < 3) { printUsage(args[0].c_str()); return 2; }
-    return runExecStreaming("zpool", {"history", args[2]});
-}
+    return runExecCapture("zpool", {"history", p.params[0]});
+});
 ```
 
-**This asymmetry has bitten three separate times.** Adding only the RPC branch produces an
-agent that answers your client correctly and prints its usage line when a human runs the
-same verb by hand — and the other way round is worse, because the client's failure looks
-like a transport problem. There is no compiler check for it. Grep for your verb before you
-declare it done: you should find it twice in `daemon_main.cpp`.
+`Peticion` carries the verb (`cmd`), its arguments (`params`) and `argv0`. Failures go out as
+a code plus arguments (`ponCodigo`, catalogue in `src/base/agentmsg`), never as prose: the
+client words them in its language.
+
+The command-line door (`src/daemon/main.cpp`) looks the verb up in the same table and prints
+`out`/`err`, so a verb added here works on both. Two exceptions to know about:
+
+- A verb whose arguments carry a secret is marked `soloPorRpc` (the list is
+  `transport::agentVerbsCarryingSecrets()`); the command line refuses it, because argv is
+  readable by anyone with `ps`.
+- A few verbs need the server's own state (health, jobs, presence, the network document) and
+  are answered by `handleRpcRequest` in `src/daemon/serve.cpp` (`kDaemonVerbs`), not by the
+  table. A handful of listeners (`--zfs-recv-listen`, `--file-recv-listen`) also have their
+  own command-line branch in `main.cpp`, because by hand they must wait inline.
+
+> Before the table, `daemon_main.cpp` dispatched every verb in two separate `if` chains, one
+> per door, and forgetting one of them bit three separate times. If you find yourself adding
+> a verb anywhere but the table, stop and ask why.
 
 ## 3. Declare the capability
 
-`agentCapabilityList()` in the same file returns the list the agent publishes as `CAPS=`
-in its `--health` answer. Add your verb there.
+`agentCapabilityList()` in `src/daemon/core.cpp` returns the list the agent publishes as
+`CAPS=` in its `--health` answer. Add your verb there if a client has to know whether the
+agent serves it.
 
 **Ask the capability, never the version.** Adding a verb does not bump the API version, so
 a client cannot infer support from a version number: an agent that is "up to date" may
@@ -120,16 +125,20 @@ argument checking and the syntax error messages:
 
 ```cpp
 {"history", {"t_pools_2fd96d", "Pools"}, {"t_pool_destino", "[<pool>]"},
- {"t_que_se_le_ha_hecho", "What has been done to the pool, and when."}, {}, {},
+ {"t_qu_se_le_h_a13b5d", "Qué se le ha hecho al pool y cuándo."}, {}, {},
  Objetivo::Pool,
  {}},
 ```
+
+(That table is `kOrdenes`. The texts are the Spanish fallback with their catalogue key; see
+§5.)
 
 `Objetivo` says what kind of node the command acts on; the slots say what it takes after
 that. **Anything left over is an error** — that single rule is what killed off a whole
 family of bugs where a command accepted an argument and quietly ignored it.
 
-**The handler**, in `shell.cpp`:
+**The handler**, in the `src/cli/shell_*.cpp` file of its area (`shell_pools.cpp` for this
+one), declared in `shell_internal.h`:
 
 ```cpp
 bool cmdHistory(Estado& e, const LineaAnalizada& linea) {
@@ -142,7 +151,7 @@ bool cmdHistory(Estado& e, const LineaAnalizada& linea) {
 }
 ```
 
-**The dispatch entry**, in the table near the bottom of `shell.cpp`:
+**The dispatch entry**, in the command table of `shell_loop.cpp`:
 
 ```cpp
 {"history", cmdHistory},
@@ -187,8 +196,7 @@ need no machine, and this is the layer where a wrong argv is still visible.
 | Skipped | What you see |
 |---|---|
 | The `commands/` function | Nothing, at first. Then a second client builds the same argv slightly differently and one of them breaks at run time. |
-| The RPC branch | The client gets the agent's usage line and `rc=2`, which reads like a transport failure. |
-| The CLI branch | Everything works until somebody runs the verb by hand on the machine, and it prints usage. |
+| The verb in `verbs.cpp` | The client gets the agent's usage line and `rc=2`, which reads like a transport failure. |
 | `CAPS` | The client offers the feature against agents that do not have it. Fails on click. |
 | The catalogue entry | The command does not exist for the shell: no help, no completion, no argument checking. |
 | The grammar production | «syntax error» on a command that is fully implemented. |

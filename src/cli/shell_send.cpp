@@ -30,8 +30,8 @@ bool cmdSend(Estado& e, const LineaAnalizada& linea) {
     }
     if (pet.lista("destino").empty() && pet.valor("to").empty()) {
         std::fputs(TC("t_uso_copy_d_f6efbc",
-                      "uso: send <destino> [--from <@snapshot>] [--base <@snapshot>]\n"
-                      "          [banderas de zfs send] [--wait]\n"
+                      "uso: send <destino> [--from <@snapshot>] [--base <@snapshot|#bookmark>]\n"
+                      "          [--level] [-n] [banderas originales de zfs send] [--wait]\n"
                       "  El destino es una URL: puede estar en OTRA máquina.\n"
                       "  Sin --from se usa el sitio actual como origen.\n"
                       "  Cualquiera de los dos puede ser un fichero con el flujo («+path/…»).\n"

@@ -24,8 +24,8 @@ nada y, al terminar, comprueba que lo instalado arranca. Todos admiten:
 Los mensajes salen en el idioma del sistema: en castellano si está en castellano, y si
 no, en inglés.
 
-OpenZFS: si la máquina lo tiene, debe ser @ZFSMIN@ o posterior. Si no lo tiene, ZFSMgr se
-instala igual, como cliente para manejar otras máquinas. Con un OpenZFS válido, los
+OpenZFS: si la máquina lo tiene, debe ser @ZFSMIN@ o posterior (en Windows no se comprueba la
+versión). Si no lo tiene, ZFSMgr se instala igual, como cliente para manejar otras máquinas. Con un OpenZFS válido, los
 guiones ofrecen instalar también el daemon local (--with-daemon / --no-daemon;
 Windows: -WithDaemon / -NoDaemon).
 
@@ -35,10 +35,13 @@ port openjdk21). Se instala aunque no lo haya: «zfsmgr-gui --check» dice si lo
 macOS: si instala el daemon, conceda «Acceso total al disco» a
        /usr/local/libexec/zfsmgr-agent (Configuración del Sistema → Privacidad y Seguridad).
 
-La configuración del usuario (~/.config/ZFSMgr, %APPDATA%\ZFSMgr) nunca se toca.
+La configuración del usuario (~/.config/ZFSMgr; en Windows, %USERPROFILE%\.config\ZFSMgr)
+nunca se toca.
 
-Versión 2.0 (candidata): primera con la interfaz gráfica en Java. El CLI y el daemon son
-los de la 1.4; la interfaz es nueva y puede tener fallos: el CLI sigue siendo la referencia.
+Versión 2.0 (candidata): primera con la interfaz gráfica en Java, y con una sola
+configuración para toda la red guardada en los daemons, llaves FIDO2 que abren ZFSMgr
+además de la contraseña maestra, y bookmarks. La interfaz es nueva y puede tener fallos:
+el CLI sigue siendo la referencia.
 
 
 ZFSMgr @VERSION@  (@PAQUETE@) — English
@@ -62,8 +65,8 @@ anything and, at the end, checks that what it installed actually starts. All acc
 -CliOnly, -Help). Messages come in the system's language: Spanish if it is Spanish,
 English otherwise.
 
-OpenZFS: if present, it must be @ZFSMIN@ or later. Without it ZFSMgr still installs, as a
-client for managing other machines. With a valid OpenZFS, the scripts offer to install
+OpenZFS: if present, it must be @ZFSMIN@ or later (not checked on Windows). Without it ZFSMgr
+still installs, as a client for managing other machines. With a valid OpenZFS, the scripts offer to install
 the local daemon too (--with-daemon / --no-daemon; Windows: -WithDaemon / -NoDaemon).
 
 GUI: a Java program, the same on every system, which needs Java 21 or later
@@ -72,7 +75,9 @@ installed even without one: «zfsmgr-gui --check» says whether it finds it.
 macOS: if you install the daemon, grant «Full Disk Access» to
        /usr/local/libexec/zfsmgr-agent (System Settings → Privacy & Security).
 
-Your configuration (~/.config/ZFSMgr, %APPDATA%\ZFSMgr) is never touched.
+Your configuration (~/.config/ZFSMgr; on Windows, %USERPROFILE%\.config\ZFSMgr) is never
+touched.
 
-Version 2.0 (candidate): the first with the Java GUI. The CLI and the daemon are those of 1.4;
-the GUI is new and may have bugs: the CLI is still the reference.
+Version 2.0 (candidate): the first with the Java GUI, and with one configuration for the
+whole network kept in the daemons, FIDO2 keys that open ZFSMgr besides the master password,
+and bookmarks. The GUI is new and may have bugs: the CLI is still the reference.
