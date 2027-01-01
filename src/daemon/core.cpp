@@ -378,6 +378,8 @@ std::string agentCapabilityList() {
     caps.push_back("--job-submit");
     caps.push_back("--zfs-send-to-peer");
     caps.push_back("--zfs-send-dry-run");
+    caps.push_back("--mutate-zfs-bookmark");
+    caps.push_back("--dump-zfs-bookmark-guids");
     caps.push_back("--dump-zfs-driveletters");
     caps.push_back("--mutate-advanced-fromdir-prepare");
     caps.push_back("--mutate-prepare-dir");

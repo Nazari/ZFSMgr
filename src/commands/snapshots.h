@@ -89,4 +89,19 @@ bool isSnapshot(const std::string& object);
 // If the caller already brings the at sign, whatever they wrote is honoured.
 std::string snapshotName(const std::string& dataset, const std::string& name);
 
+// --- Bookmarks: `pool/ds#mark`. A bookmark keeps a snapshot's place (its guid and txg) but
+// none of its data, so it can be an incremental base (`zfs send -i`) after the snapshot is gone.
+
+// Is this a bookmark? The «#» decides, as the «@» does for a snapshot.
+bool isBookmark(const std::string& object);
+
+// What is wrong with `zfs bookmark <source> <target>`; empty when nothing is. The source is a
+// snapshot (`ds@s`) or another bookmark (`ds#m`), the target a bookmark of the SAME dataset,
+// and both names only hold what ZFS allows (letters, digits, «-_.:» and space). Checked in the
+// client to say it early, and again in the daemon, which runs `zfs` with privileges.
+std::string bookmarkProblem(const std::string& source, const std::string& target);
+
+// `--mutate-zfs-bookmark <source> <target>`; empty when bookmarkProblem says something.
+std::vector<std::string> argvBookmark(const std::string& source, const std::string& target);
+
 }  // namespace zfsmgr::commands::snapshots

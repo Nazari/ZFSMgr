@@ -230,6 +230,15 @@ const Mensaje kMensajes[] = {
     {"base_not_absolute", "la base tiene que ser una ruta absoluta",
      "the base must be an absolute path"},
     {"snapshot_not_found", "no existe la instantánea %1", "the snapshot %1 does not exist"},
+    {"bookmark_invalid",
+     "bookmark no válido: %1 -> %2 (el origen es un snapshot o un bookmark, el destino un "
+     "bookmark del mismo dataset)",
+     "invalid bookmark: %1 -> %2 (the source is a snapshot or a bookmark, the target a bookmark "
+     "of the same dataset)"},
+    {"bookmark_feature_off", "el pool %1 no tiene activada la característica «bookmarks»",
+     "the pool %1 does not have the «bookmarks» feature enabled"},
+    {"bookmark_destroy_flags", "un bookmark se borra sin -f, -r ni -R: %1",
+     "a bookmark is destroyed without -f, -r or -R: %1"},
     {"remove_dataset_root",
      "eso es la raíz del dataset: para borrarlo entero, «destroy» del dataset",
      "that is the root of the dataset: to delete all of it, «destroy» the dataset"},

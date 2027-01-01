@@ -2,6 +2,8 @@
 
 #include "strutil.h"
 
+#include <cctype>
+
 namespace zfsmgr::commands::snapshots {
 
 namespace B = zfsmgr::base;
@@ -36,6 +38,72 @@ std::string snapshotName(const std::string& dataset, const std::string& nombre) 
         return {};
     }
     return ds + "@" + n;
+}
+
+bool isBookmark(const std::string& objeto) {
+    return objeto.find('#') != std::string::npos;
+}
+
+namespace {
+
+// A component of a ZFS name: what `zfs_namecheck.c` allows.
+bool componenteValido(const std::string& c) {
+    if (c.empty()) {
+        return false;
+    }
+    for (const unsigned char ch : c) {
+        if (!(std::isalnum(ch) || ch == '-' || ch == '_' || ch == '.' || ch == ':' || ch == ' ')) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool datasetValido(const std::string& ds) {
+    if (ds.empty() || ds.front() == '/' || ds.back() == '/') {
+        return false;
+    }
+    for (const std::string& c : B::split(ds, "/", false)) {
+        if (!componenteValido(c)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+}  // namespace
+
+std::string bookmarkProblem(const std::string& origen, const std::string& destino) {
+    const std::string o = B::trim(origen);
+    const std::string d = B::trim(destino);
+    const std::size_t marcaO = o.find_first_of("@#");
+    const std::size_t marcaD = d.find('#');
+    if (marcaO == std::string::npos || o.find_first_of("@#", marcaO + 1) != std::string::npos) {
+        return "source";  // not exactly one snapshot or bookmark
+    }
+    if (marcaD == std::string::npos || d.find_first_of("@#", marcaD + 1) != std::string::npos
+        || d.find('@') != std::string::npos) {
+        return "target";
+    }
+    const std::string dsO = o.substr(0, marcaO);
+    const std::string dsD = d.substr(0, marcaD);
+    if (!datasetValido(dsO) || !componenteValido(o.substr(marcaO + 1))) {
+        return "source";
+    }
+    if (!datasetValido(dsD) || !componenteValido(d.substr(marcaD + 1))) {
+        return "target";
+    }
+    if (dsO != dsD) {
+        return "dataset";  // a bookmark lives on the dataset of what it marks
+    }
+    return {};
+}
+
+std::vector<std::string> argvBookmark(const std::string& origen, const std::string& destino) {
+    if (!bookmarkProblem(origen, destino).empty()) {
+        return {};
+    }
+    return {"--mutate-zfs-bookmark", B::trim(origen), B::trim(destino)};
 }
 
 std::vector<std::string> argvCreateSnapshot(const std::string& dataset,

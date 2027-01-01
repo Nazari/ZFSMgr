@@ -1,6 +1,7 @@
 // The verb table: ONE table for both doors of the agent, the RPC and the command line.
 
 #include "agent_internal.h"
+#include "snapshots.h"
 #include <chrono>
 #include <condition_variable>
 
@@ -374,6 +375,18 @@ const TablaDeVerbos& tablaDeVerbos() {
             return runExecCapture("zfs", {"list", "-H", "-p", "-t", "snapshot", "-o", "name,guid",
                                           "-s", "createtxg", "-d", "1", p.params[0]});
         });
+        t.pon({"--dump-zfs-bookmark-guids"}, [](const Peticion& p) -> ExecResult {
+            ExecResult r;
+            if (p.params.size() < 1) {
+                r.rc = 2;
+                ponCodigo(r, "usage",
+                          {std::string(p.argv0) + " --dump-zfs-bookmark-guids <dataset>"});
+                return r;
+            }
+            return runExecCapture(
+                "zfs", {"list", "-H", "-p", "-t", "bookmark", "-o", "name,guid,createtxg,creation",
+                        "-s", "createtxg", "-d", "1", p.params[0]});
+        });
         t.pon({"--dump-zfs-guid-map"}, [](const Peticion& p) -> ExecResult {
             ExecResult r;
             if (p.params.size() < 1) {
@@ -531,6 +544,35 @@ const TablaDeVerbos& tablaDeVerbos() {
         // No pasa por `--mutate-zfs-generic` aunque «release» esté en su lista: así el daemon
         // ve los DOS argumentos por separado y no una carga en base64 que hay que decodificar
         // para saber sobre qué actúa. Un verbo propio se lee en el registro.
+        // `zfs bookmark <ds@snap|ds#mark> <ds#new>`. Checked here as in the client
+        // (snapshots::bookmarkProblem): the argv of a privileged `zfs` gets only two names of
+        // the same dataset. The pool feature is asked first, so that its absence is said as
+        // such and not as whatever `zfs` answers.
+        t.pon({"--mutate-zfs-bookmark"}, [](const Peticion& p) -> ExecResult {
+            ExecResult r;
+            if (p.params.size() < 2) {
+                r.rc = 2;
+                ponCodigo(r, "usage",
+                          {std::string(p.argv0) + " --mutate-zfs-bookmark <source> <target>"});
+                return r;
+            }
+            const std::string origen = trim(p.params[0]);
+            const std::string destino = trim(p.params[1]);
+            if (!zfsmgr::commands::snapshots::bookmarkProblem(origen, destino).empty()) {
+                r.rc = 2;
+                ponCodigo(r, "bookmark_invalid", {origen, destino});
+                return r;
+            }
+            const std::string pool = origen.substr(0, origen.find_first_of("/@#"));
+            const ExecResult f =
+                runExecCapture("zpool", {"get", "-H", "-o", "value", "feature@bookmarks", pool});
+            if (f.rc == 0 && trim(f.out) != "enabled" && trim(f.out) != "active") {
+                r.rc = 1;
+                ponCodigo(r, "bookmark_feature_off", {pool});
+                return r;
+            }
+            return runExecCapture("zfs", {"bookmark", origen, destino});
+        });
         t.pon({"--mutate-zfs-release"}, [](const Peticion& p) -> ExecResult {
             ExecResult r;
             if (p.params.size() < 2) {
@@ -669,6 +711,15 @@ const TablaDeVerbos& tablaDeVerbos() {
             const std::string& scope = p.params[2];
             const bool isSnap = p.params[0].find('@') != std::string::npos;
             const bool noScope = (scope != "R" && scope != "r");
+            // A bookmark takes no flags: `zfs destroy ds#mark`, nothing else.
+            if (p.params[0].find('#') != std::string::npos) {
+                if (force || !noScope) {
+                    r.rc = 2;
+                    ponCodigo(r, "bookmark_destroy_flags", {p.params[0]});
+                    return r;
+                }
+                return runExecCapture("zfs", {"destroy", p.params[0]});
+            }
 #ifdef HAVE_LIBZFS_CORE
             // lzc_destroy_snaps handles single snapshots without scope/force cleanly
             if (isSnap && noScope && !force) {

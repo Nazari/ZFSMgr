@@ -3087,6 +3087,27 @@ void caso44() {
                           && U::formatZfsmUrl(conEspacio) == "zfsm://u/p/d#a%20b",
                       "zfsm: a bookmark name is percent-encoded");
         }
+        {
+            namespace SN = zfsmgr::commands::snapshots;
+            comprobar(SN::bookmarkProblem("p/d@s", "p/d#m").empty()
+                          && SN::bookmarkProblem("p/d#a", "p/d#b").empty()
+                          && SN::bookmarkProblem("p/d@s", "p/d#con espacio").empty(),
+                      "bookmark: from a snapshot or a bookmark, to a bookmark");
+            igual(SN::bookmarkProblem("p/d@s", "p/otro#m"), std::string("dataset"),
+                  "bookmark: on the dataset of what it marks");
+            igual(SN::bookmarkProblem("p/d", "p/d#m"), std::string("source"),
+                  "bookmark: the source is a snapshot or a bookmark");
+            igual(SN::bookmarkProblem("p/d@s", "p/d@t"), std::string("target"),
+                  "bookmark: the target is a bookmark");
+            igual(SN::bookmarkProblem("p/d@s", "p/d#m;rm"), std::string("target"),
+                  "bookmark: only what ZFS allows in a name");
+            igual(SN::bookmarkProblem("p/d@s@t", "p/d#m"), std::string("source"),
+                  "bookmark: one mark in the source");
+            comprobar(SN::argvBookmark("p/d@s", "p/d#m")
+                              == std::vector<std::string>{"--mutate-zfs-bookmark", "p/d@s", "p/d#m"}
+                          && SN::argvBookmark("p/d@s", "q/d#m").empty(),
+                      "bookmark: the daemon verb, or nothing when it is wrong");
+        }
         comprobar(std::string(zfsmgr::base::zfsprops::incrementalFlagFor("p/d@s")) == "-I"
                       && std::string(zfsmgr::base::zfsprops::incrementalFlagFor("p/d#m")) == "-i"
                       && std::string(zfsmgr::base::zfsprops::incrementalFlagFor("#m")) == "-i",
