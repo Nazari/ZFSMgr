@@ -99,6 +99,8 @@ public final class MachinesPage extends JPanel {
     private final Map<String, Map<String, Object>> status = new HashMap<>();
     private final Map<String, String> filesPath = new HashMap<>();
     private final Map<String, List<Map<String, Object>>> files = new HashMap<>();
+    /** The bookmarks of each dataset («machine/dataset»), short names; read apart, the pool's listing does not bring them. */
+    private final Map<String, List<String>> bookmarks = new HashMap<>();
     private final Map<String, List<Map<String, Object>>> props = new HashMap<>();
     private final Set<String> propsAsked = new HashSet<>();
     /**
@@ -1044,6 +1046,7 @@ public final class MachinesPage extends JPanel {
         w.add(section(L("Snapshots", "Snapshots")));
         if (snaps.isEmpty()) {
             w.add(left(Ui.muted(L("None.", "Ninguno."))));
+            addBookmarks(w, machine, dataset);
             return w;
         }
         List<Object[]> rows = new ArrayList<>();
@@ -1082,7 +1085,71 @@ public final class MachinesPage extends JPanel {
         if (advanced) {
             w.add(Ui.row(snapshotExtras(machine, dataset, chosen).toArray(new Component[0])));
         }
+        addBookmarks(w, machine, dataset);
         return w;
+    }
+
+    /**
+     * The dataset's bookmarks: where a snapshot was, without its data. They are the base of a copy
+     * after the snapshot is gone, and the machines that pull a copy keep theirs here. Shown when
+     * there are any, or in advanced mode.
+     */
+    private void addBookmarks(JPanel w, String machine, String dataset) {
+        String key = machine + "/" + dataset;
+        List<String> marks = bookmarks.get(key);
+        if (marks == null) {
+            if (inFlight.add("bookmarks " + key)) {
+                store.forMachine(machine).requestQuiet("ls " + url(machine, dataset), r -> {
+                    inFlight.remove("bookmarks " + key);
+                    List<String> got = new ArrayList<>();
+                    for (Map<String, Object> e : Json.objects(Json.firstObject(r.out()), "entries")) {
+                        String name = Json.str(e, "name");
+                        if (Json.str(e, "type").equals("bookmark") && name.startsWith("#")) {
+                            got.add(name.substring(1));
+                        }
+                    }
+                    bookmarks.put(key, got);
+                    if (!got.isEmpty() || advanced) {
+                        showDetail();
+                    }
+                });
+            }
+            return;
+        }
+        if (marks.isEmpty() && !advanced) {
+            return;
+        }
+        w.add(section(L("Bookmarks", "Bookmarks")));
+        w.add(note(L("A bookmark marks where a snapshot was, without keeping its data: a copy can still be brought up to date from it after the snapshot is deleted. The machines that pull a copy keep theirs here (zfsmgr-pull:…). Made from a snapshot, in its advanced buttons.",
+                "Un bookmark marca dónde estaba un snapshot, sin guardar sus datos: una copia se puede seguir poniendo al día desde él aunque se borre el snapshot. Las máquinas que traen una copia guardan aquí el suyo (zfsmgr-pull:…). Se hace desde un snapshot, en sus botones avanzados.")));
+        if (marks.isEmpty()) {
+            w.add(left(Ui.muted(L("None.", "Ninguno."))));
+            return;
+        }
+        List<Object[]> rows = new ArrayList<>();
+        for (String m : marks) {
+            rows.add(new Object[] {m});
+        }
+        JTable table = Ui.table(new String[] {L("Bookmark", "Bookmark")}, rows);
+        w.add(Ui.tableScroll(table, 6));
+        JButton del = button(L("Delete…", "Borrar…"), () -> {
+            int r = table.getSelectedRow();
+            if (r >= 0) {
+                String target = url(machine, dataset + "#" + table.getValueAt(r, 0));
+                // The CLI says what is lost (a base, not data) and asks.
+                act("destroy " + Ui.quoted(target), L("Bookmark deleted.", "Bookmark borrado."), false,
+                        () -> forgetBookmarks(machine, dataset));
+            }
+        });
+        del.setEnabled(false);
+        table.getSelectionModel().addListSelectionListener(e -> del.setEnabled(table.getSelectedRow() >= 0));
+        w.add(Ui.row(del));
+    }
+
+    /** Read again the next time the dataset is shown. */
+    private void forgetBookmarks(String machine, String dataset) {
+        bookmarks.remove(machine + "/" + dataset);
+        showDetail();
     }
 
     private JComponent filesTab(String machine, String dataset) {
@@ -1692,6 +1759,17 @@ public final class MachinesPage extends JPanel {
                 act("clone " + Ui.quoted(v) + " --from " + url(machine, s), L("Cloned into %1.", "Clonado en %1.", v), true, null);
             }
         })));
+        out.add(button(L("Bookmark…", "Bookmark…"), withChosen.apply(s -> {
+            String name = Ui.askLine(this, L("Bookmark", "Bookmark"),
+                    L("Name of the bookmark: it marks this snapshot, and a copy can still be brought up to date from it after the snapshot is deleted. Letters, digits, «-_.:» and space.",
+                      "Nombre del bookmark: marca este snapshot, y una copia se puede seguir poniendo al día desde él aunque se borre el snapshot. Letras, dígitos, «-_.:» y espacio."),
+                    s.substring(s.indexOf('@') + 1));
+            if (name != null && !name.isBlank()) {
+                act("create " + Ui.quoted("#" + name.trim()) + " --on " + url(machine, s),
+                        L("Bookmark %1 made.", "Hecho el bookmark %1.", name.trim()), false,
+                        () -> forgetBookmarks(machine, dataset));
+            }
+        })));
         out.add(button(L("Holds…", "Retenciones…"), withChosen.apply(s -> showOutput(machine, "holds " + url(machine, s),
                 L("Holds of %1", "Retenciones de %1", s)))));
         out.add(button(L("Hold…", "Retener…"), withChosen.apply(s -> {
@@ -1801,6 +1879,7 @@ public final class MachinesPage extends JPanel {
 
     /** The open pools are asked again: what changed is in one of them. */
     private void reloadOpenPools() {
+        bookmarks.clear();
         for (int i = 0; i < root.getChildCount(); i++) {
             DefaultMutableTreeNode mi = (DefaultMutableTreeNode) root.getChildAt(i);
             for (int j = 0; j < mi.getChildCount(); j++) {
