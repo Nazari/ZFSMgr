@@ -125,7 +125,7 @@ using B::ZfsmKind;
 // Qué clase de sitio es el actual. La RAÍZ no es una URL válida —`zfsm://` sin conexión no
 // nombra nada—, así que se representa con la conexión vacía y solo existe dentro del
 // intérprete, donde sí hace falta: es lo que da un sitio al que subir desde una conexión.
-enum class Nodo { Raiz, Conexion, Dataset, Snapshot };
+enum class Nodo { Raiz, Conexion, Dataset, Snapshot, Bookmark };
 
 // El filtro de filas de `ls` cuando el ÚLTIMO tramo del destino es un patrón:
 // `ls tank/user/M*` lista tank/user y deja solo las filas que casan con «M*». Ver
@@ -230,7 +230,9 @@ std::vector<std::string> tramosDe(const std::string& texto);
 ZfsmUrl base_conexion_de(const Estado& e);
 bool resuelveCrudo(const Estado& e, const std::string& textoEntrada, ZfsmUrl& out,
                    std::string& error);
-bool resuelve(const Estado& e, const std::string& texto, ZfsmUrl& out, std::string& error);
+// A bookmark is refused unless `admiteBookmark`: see prepara and admiteBookmark().
+bool resuelve(const Estado& e, const std::string& texto, ZfsmUrl& out, std::string& error,
+              bool admiteBookmark = false);
 B::ConnectionProfile conSudo(Estado& e, const B::ConnectionProfile& p);
 std::string idDe(const Estado& e, const ZfsmUrl& u);
 bool sshClaveFalta(const B::ConnectionProfile& p, std::string& ruta);
@@ -314,6 +316,8 @@ std::map<std::string, std::string> clavesDe(const std::string& texto);
 bool agente(Estado& e, const ZfsmUrl& destino, const std::vector<std::string>& args,
             std::string& out, int timeoutMs = 60000, std::string* errorDeOrden = nullptr);
 bool pide(const std::string& etiqueta, const std::string& porOmision, std::string& out);
+// Does this command act on a bookmark? Only the ones listed, so a new one does not by default.
+bool admiteBookmark(const std::string& orden);
 bool encaja(const ZfsmUrl& u, Objetivo pedido);
 std::string nombreDe(Objetivo pedido);
 ZfsmUrl subeHasta(const ZfsmUrl& u, Objetivo pedido);

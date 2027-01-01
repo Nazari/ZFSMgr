@@ -13,6 +13,11 @@ Nodo nodoDe(const ZfsmUrl& u) {
     if (!u.snapshot.empty()) {
         return Nodo::Snapshot;
     }
+    // Before the dataset: a bookmark carries its dataset, and taking it for the dataset is
+    // how `destroy ds#mark` would destroy the whole dataset.
+    if (!u.bookmark.empty()) {
+        return Nodo::Bookmark;
+    }
     if (!u.dataset.empty()) {
         return Nodo::Dataset;
     }
@@ -119,7 +124,7 @@ bool resuelveCrudo(const Estado& e, const std::string& textoEntrada, ZfsmUrl& ou
 
     // Un fragmento suelto (`+properties`) o una instantánea suelta (`@ayer`) se aplican al
     // sitio actual: es lo que uno escribe estando ya en el dataset.
-    if (texto.front() == B::kSectionMark || texto.front() == '@') {
+    if (texto.front() == B::kSectionMark || texto.front() == '@' || texto.front() == '#') {
         const std::string base = textoDe(e.actual);
         if (e.actual.connection.empty()) {
             error = T("t_falta_estar_ds", "hace falta estar en un dataset");
@@ -128,8 +133,11 @@ bool resuelveCrudo(const Estado& e, const std::string& textoEntrada, ZfsmUrl& ou
         // Al pegar un `@` hay que quitar antes el que hubiera: `@a` desde `ds@b` es `ds@a`,
         // no `ds@b@a`, que además ni siquiera es una URL válida.
         ZfsmUrl limpia = e.actual;
-        if (texto.front() == '@') {
+        // `@b` or `#b` from `ds@a` or `ds#a` names `ds@b` or `ds#b`: what is replaced is
+        // whatever hung from the dataset, snapshot or bookmark.
+        if (texto.front() == '@' || texto.front() == '#') {
             limpia.snapshot.clear();
+            limpia.bookmark.clear();
         }
         // Y la sección en la que se esté: `+properties` desde `ds+content/x` es
         // `ds+properties`, no `ds+content/x+properties`, que no es una URL.
@@ -180,9 +188,12 @@ bool resuelveCrudo(const Estado& e, const std::string& textoEntrada, ZfsmUrl& ou
                         base = ZfsmUrl{};
                         break;
                     case Nodo::Snapshot:
+                    case Nodo::Bookmark:
                         base.snapshot.clear();
+                        base.bookmark.clear();
                         base.section.clear();
                         base.detail.clear();
+                        base.kind = ZfsmKind::Dataset;
                         break;
                     case Nodo::Dataset: {
                         base.section.clear();
@@ -200,13 +211,24 @@ bool resuelveCrudo(const Estado& e, const std::string& textoEntrada, ZfsmUrl& ou
                 }
                 continue;
             }
-            // Un tramo con `@` dentro nombra una instantánea del hijo.
+            // Un tramo con `@` dentro nombra una instantánea del hijo; con `#`, un bookmark.
             std::string nombre = tramo;
             std::string snap;
+            std::string marca;
             const std::size_t arroba = nombre.find('@');
             if (arroba != std::string::npos) {
                 snap = nombre.substr(arroba + 1);
                 nombre = nombre.substr(0, arroba);
+            }
+            const std::size_t almohadillaBm = nombre.find('#');
+            if (almohadillaBm != std::string::npos) {
+                marca = nombre.substr(almohadillaBm + 1);
+                nombre = nombre.substr(0, almohadillaBm);
+            }
+            if (!snap.empty() && !marca.empty()) {
+                err = T("t_cmd_zfsmurl_snap_y_bookmark",
+                        "una URL nombra un snapshot o un bookmark, no los dos");
+                return false;
             }
             switch (nodoDe(base)) {
                 case Nodo::Raiz: {
@@ -234,10 +256,18 @@ bool resuelveCrudo(const Estado& e, const std::string& textoEntrada, ZfsmUrl& ou
                     err = B::format(T("t_snap_sin_hijos", "un snapshot no tiene hijos: %1"),
                                     {nombre});
                     return false;
+                case Nodo::Bookmark:
+                    err = B::format(T("t_bookmark_sin_hijos", "un bookmark no tiene hijos: %1"),
+                                    {nombre});
+                    return false;
             }
             if (!snap.empty()) {
                 base.snapshot = snap;
                 base.kind = ZfsmKind::Snapshot;
+            }
+            if (!marca.empty()) {
+                base.bookmark = marca;
+                base.kind = ZfsmKind::Bookmark;
             }
         }
         // Y aquí se vuelve a pegar la sección, con la ruta ya resuelta. Se hace DENTRO
@@ -396,8 +426,15 @@ bool resuelveCrudo(const Estado& e, const std::string& textoEntrada, ZfsmUrl& ou
 // Resolver, y lo que vale para TODAS las URL sea cual sea la forma en que se escribieron:
 // `+path` cuelga de una máquina, nunca de un dataset. Ahí la ruta es `+content`, y
 // aceptarlo sería tener dos nombres para lo mismo —o, peor, uno que parece lo que no es—.
-bool resuelve(const Estado& e, const std::string& texto, ZfsmUrl& out, std::string& error) {
+bool resuelve(const Estado& e, const std::string& texto, ZfsmUrl& out, std::string& error,
+              bool admiteBookmark) {
     if (!resuelveCrudo(e, texto, out, error)) {
+        return false;
+    }
+    // Refused unless the caller says it handles one: every other caller reads the dataset
+    // field, and would take `ds#mark` for `ds` —a destination, a second path—.
+    if (!out.bookmark.empty() && !admiteBookmark) {
+        error = B::format(T("t_bookmark_no_vale", "un bookmark no vale aquí: %1"), {texto});
         return false;
     }
     if (B::toLowerAscii(out.section) == B::zfsmSection::kPath && !out.dataset.empty()) {
@@ -572,6 +609,11 @@ bool pide(const std::string& etiqueta, const std::string& porOmision, std::strin
 // la máquina local sin decir nada.
 
 // ¿Encaja este nodo en lo que la orden pide?
+bool admiteBookmark(const std::string& orden) {
+    static const std::set<std::string> kAdmiten = {};
+    return kAdmiten.count(orden) > 0;
+}
+
 bool encaja(const ZfsmUrl& u, Objetivo pedido) {
     switch (pedido) {
         case Objetivo::None_:
@@ -688,7 +730,7 @@ bool prepara(Estado& e, const LineaAnalizada& linea, Peticion& p) {
     }
     if (!explicito.empty()) {
         std::string err;
-        if (!resuelve(e, explicito, p.objetivo, err)) {
+        if (!resuelve(e, explicito, p.objetivo, err, /*admiteBookmark=*/true)) {
             std::fprintf(stderr, "%s\n", err.c_str());
             return false;
         }
@@ -818,6 +860,14 @@ bool prepara(Estado& e, const LineaAnalizada& linea, Peticion& p) {
         }
     }
 
+    // A BOOKMARK only reaches the commands that know what to do with one. Every other one
+    // reads the URL by its dataset and snapshot fields, and would take `ds#mark` for `ds`:
+    // `destroy` would destroy the dataset. An allowlist, so a new command is safe by default.
+    if (nodoDe(p.objetivo) == Nodo::Bookmark && !admiteBookmark(orden->nombre)) {
+        std::fprintf(stderr, TC("t_orden_sin_bookmark", "«%s» no actúa sobre un bookmark (%s)\n"),
+                     orden->nombre, textoDe(p.objetivo).c_str());
+        return false;
+    }
     if (orden->objetivo != Objetivo::None_ && !encaja(p.objetivo, orden->objetivo)) {
         // Si el destino vino ESCRITO, se dice qué es lo que no encaja; si es el sitio
         // actual, se dice qué falta. Son dos errores distintos para quien los lee.

@@ -108,7 +108,10 @@ std::string ZfsmUrl::zfsName() const {
     if (dataset.empty()) {
         return {};
     }
-    return snapshot.empty() ? dataset : dataset + "@" + snapshot;
+    if (!snapshot.empty()) {
+        return dataset + "@" + snapshot;
+    }
+    return bookmark.empty() ? dataset : dataset + "#" + bookmark;
 }
 
 bool parseZfsmUrl(const std::string& texto, ZfsmUrl& out, std::string& error) {
@@ -132,12 +135,6 @@ bool parseZfsmUrl(const std::string& texto, ZfsmUrl& out, std::string& error) {
         fragmento = resto.substr(almohadilla + 1);
         resto = resto.substr(0, almohadilla);
     }
-    // «#» is ZFS's bookmark mark, kept for them; until they are supported it is refused here
-    // rather than passed on to `zfs`, which would answer with an error about its own syntax.
-    if (resto.find('#') != std::string::npos) {
-        error = i18n::tr("t_cmd_zfsmurl_bookmark", "los bookmarks ('#') aún no están soportados");
-        return false;
-    }
 
     // Autoridad: hasta la primera barra.
     std::string autoridadCruda = resto;
@@ -147,6 +144,10 @@ bool parseZfsmUrl(const std::string& texto, ZfsmUrl& out, std::string& error) {
         autoridadCruda = resto.substr(0, barra);
         rutaCruda = resto.substr(barra + 1);
     }
+    if (autoridadCruda.find('#') != std::string::npos) {
+        error = i18n::tr("t_cmd_zfsmurl_bookmark_dataset", "un bookmark necesita un dataset");
+        return false;
+    }
     if (autoridadCruda.empty()) {
         error = i18n::tr("t_cmd_zfsmurl_falta_conexion", "falta la conexión");
         return false;
@@ -154,6 +155,29 @@ bool parseZfsmUrl(const std::string& texto, ZfsmUrl& out, std::string& error) {
     if (!percentDecode(autoridadCruda, out.connection) || out.connection.empty()) {
         error = i18n::tr("t_cmd_zfsmurl_conexion_mal_codificada", "conexión mal codificada");
         return false;
+    }
+
+    // The bookmark, like the snapshot, belongs to the last segment: `pool/ds#mark`. A URL
+    // names one or the other; `ds@a#b` is neither, in ZFS or here.
+    std::string bmCrudo;
+    const std::size_t almohadillaBm = rutaCruda.find('#');
+    if (almohadillaBm != std::string::npos) {
+        bmCrudo = rutaCruda.substr(almohadillaBm + 1);
+        rutaCruda = rutaCruda.substr(0, almohadillaBm);
+        if (rutaCruda.find('@') != std::string::npos || bmCrudo.find('@') != std::string::npos) {
+            error = i18n::tr("t_cmd_zfsmurl_snap_y_bookmark",
+                             "una URL nombra un snapshot o un bookmark, no los dos");
+            return false;
+        }
+        if (bmCrudo.find('#') != std::string::npos || bmCrudo.find('/') != std::string::npos) {
+            error =
+                i18n::tr("t_cmd_zfsmurl_bookmark_mal", "el bookmark no puede llevar '#' ni '/'");
+            return false;
+        }
+        if (bmCrudo.empty()) {
+            error = i18n::tr("t_cmd_zfsmurl_sin_nombre_bookmark", "'#' sin nombre de bookmark");
+            return false;
+        }
     }
 
     // El snapshot se separa ANTES de trocear la ruta: el `@` pertenece al último tramo.
@@ -202,6 +226,17 @@ bool parseZfsmUrl(const std::string& texto, ZfsmUrl& out, std::string& error) {
         }
     }
 
+    if (!bmCrudo.empty()) {
+        if (tramos.empty()) {
+            error = i18n::tr("t_cmd_zfsmurl_bookmark_dataset", "un bookmark necesita un dataset");
+            return false;
+        }
+        if (!percentDecode(bmCrudo, out.bookmark) || out.bookmark.empty()) {
+            error = "bookmark mal codificado";
+            return false;
+        }
+    }
+
     if (!tramos.empty()) {
         out.pool = tramos.front();
         out.dataset = join(tramos, "/");
@@ -223,10 +258,18 @@ bool parseZfsmUrl(const std::string& texto, ZfsmUrl& out, std::string& error) {
         }
         out.section = toLowerAscii(partes.front());
         out.detail.assign(partes.begin() + 1, partes.end());
+        // A bookmark has no files, children or permissions: only its properties.
+        if (!out.bookmark.empty() && out.section != zfsmSection::kProperties) {
+            error =
+                i18n::tr("t_cmd_zfsmurl_bookmark_seccion", "un bookmark solo tiene «+properties»");
+            return false;
+        }
     }
 
     if (!out.snapshot.empty()) {
         out.kind = ZfsmKind::Snapshot;
+    } else if (!out.bookmark.empty()) {
+        out.kind = ZfsmKind::Bookmark;
     } else if (!tramos.empty()) {
         // Uno o veinte tramos, es un dataset: el pool también lo es.
         out.kind = ZfsmKind::Dataset;
@@ -251,6 +294,9 @@ std::string formatZfsmUrl(const ZfsmUrl& u) {
     if (!u.snapshot.empty()) {
         s += "@";
         s += percentEncodeSegment(u.snapshot);
+    } else if (!u.bookmark.empty()) {
+        s += "#";
+        s += percentEncodeSegment(u.bookmark);
     }
     if (!u.section.empty()) {
         s += kSectionMark;

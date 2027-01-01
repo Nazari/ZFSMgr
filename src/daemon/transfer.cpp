@@ -2458,7 +2458,7 @@ std::vector<std::string> argvDeZfsSend(const std::string& snap, const std::strin
         }
     }
     if (!baseSnap.empty()) {
-        sendArgs.push_back("-I");
+        sendArgs.push_back(zfsmgr::base::zfsprops::incrementalFlagFor(baseSnap));
         sendArgs.push_back(baseSnap);
     }
     sendArgs.push_back(snap);

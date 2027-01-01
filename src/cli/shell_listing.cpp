@@ -1399,6 +1399,9 @@ bool cmdLs(Estado& e, const LineaAnalizada& linea) {
                           "un snapshot no tiene hijos: pruebe «ls +content» o «ls +properties»\n"),
                        stderr);
             return false;
+        case Nodo::Bookmark:
+            // Not reached until `ls` admits bookmarks (admiteBookmark).
+            return false;
     }
     return false;
 }

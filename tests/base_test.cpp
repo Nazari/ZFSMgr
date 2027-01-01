@@ -3061,10 +3061,36 @@ void caso44() {
         // La seccion no distingue mayusculas.
         comprobar(U::parseZfsmUrl("zfsm://u/p/d+PROPERTIES", u, err) && u.section == "properties",
                   "la seccion se normaliza a minusculas");
-        // «#» is kept for bookmarks: refused, not passed on to zfs as part of a name.
-        comprobar(!U::parseZfsmUrl("zfsm://u/p/d#mark", u, err)
-                      && err.find("bookmark") != std::string::npos,
-                  "zfsm: a '#' is refused, it is for bookmarks");
+        // Bookmarks, with ZFS's own syntax.
+        comprobar(U::parseZfsmUrl("zfsm://u/p/d#mark", u, err) && u.kind == U::ZfsmKind::Bookmark
+                      && u.dataset == "p/d" && u.bookmark == "mark" && u.snapshot.empty()
+                      && u.zfsName() == "p/d#mark",
+                  "zfsm: a bookmark");
+        comprobar(U::formatZfsmUrl(u) == "zfsm://u/p/d#mark",
+                  "zfsm: a bookmark comes back the same");
+        comprobar(U::parseZfsmUrl("zfsm://u/p/d#mark+properties/guid", u, err)
+                      && u.bookmark == "mark" && u.section == "properties" && u.detail.size() == 1,
+                  "zfsm: a bookmark has its properties");
+        comprobar(!U::parseZfsmUrl("zfsm://u/p/d#mark+content", u, err),
+                  "zfsm: and nothing else: no files in a bookmark");
+        comprobar(!U::parseZfsmUrl("zfsm://u/p/d@s#mark", u, err)
+                      && !U::parseZfsmUrl("zfsm://u/p/d#mark@s", u, err),
+                  "zfsm: a snapshot or a bookmark, not both");
+        comprobar(!U::parseZfsmUrl("zfsm://u#mark", u, err)
+                      && !U::parseZfsmUrl("zfsm://u/p/d#", u, err)
+                      && !U::parseZfsmUrl("zfsm://u/p/d#a#b", u, err),
+                  "zfsm: a bookmark needs a dataset and one name");
+        {
+            U::ZfsmUrl conEspacio;
+            comprobar(U::parseZfsmUrl("zfsm://u/p/d#a%20b", conEspacio, err)
+                          && conEspacio.bookmark == "a b"
+                          && U::formatZfsmUrl(conEspacio) == "zfsm://u/p/d#a%20b",
+                      "zfsm: a bookmark name is percent-encoded");
+        }
+        comprobar(std::string(zfsmgr::base::zfsprops::incrementalFlagFor("p/d@s")) == "-I"
+                      && std::string(zfsmgr::base::zfsprops::incrementalFlagFor("p/d#m")) == "-i"
+                      && std::string(zfsmgr::base::zfsprops::incrementalFlagFor("#m")) == "-i",
+                  "send: -I from a snapshot, -i from a bookmark");
         // A «+» after the section is part of the file name, and survives a round trip.
         comprobar(U::parseZfsmUrl("zfsm://u/p/d+content/src/c++/a#1.txt", u, err)
                       && u.section == "content" && u.detail.size() == 3 && u.detail[1] == "c++"

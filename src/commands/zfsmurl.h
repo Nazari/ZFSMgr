@@ -46,8 +46,9 @@ namespace zfsmgr::base {
 enum class ZfsmKind {
     Invalid,
     Connection,  // zfsm://unibody
-    Dataset,    // zfsm://unibody/sback  y  zfsm://unibody/sback/user
-    Snapshot,   // zfsm://unibody/sback@antes  y  zfsm://unibody/sback/user@ayer
+    Dataset,     // zfsm://unibody/sback  y  zfsm://unibody/sback/user
+    Snapshot,    // zfsm://unibody/sback@antes  y  zfsm://unibody/sback/user@ayer
+    Bookmark,    // zfsm://unibody/sback/user#mark, with ZFS's own syntax
 };
 
 // Section names the application knows today.
@@ -96,6 +97,9 @@ struct ZfsmUrl {
     // Without the `@`. Empty if this is not a snapshot.
     std::string snapshot;
 
+    // Without the `#`. Empty if this is not a bookmark. Never together with `snapshot`.
+    std::string bookmark;
+
     // Lowercased, without the `#`. Empty if there is no fragment.
     std::string section;
 
@@ -110,7 +114,8 @@ struct ZfsmUrl {
     // pretending it is anything other than a dataset.
     bool isPoolRoot() const { return !dataset.empty() && dataset == pool; }
 
-    // `dataset@snapshot`, the way ZFS writes it. Without a snapshot, just the dataset.
+    // `dataset@snapshot` or `dataset#bookmark`, the way ZFS writes them. Without either,
+    // just the dataset.
     std::string zfsName() const;
 };
 

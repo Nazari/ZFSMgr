@@ -752,6 +752,9 @@ int main(int argc, char** argv) {
             case zfsmgr::base::ZfsmKind::Connection: kind = "connection"; break;
             case zfsmgr::base::ZfsmKind::Dataset: kind = "dataset"; break;
             case zfsmgr::base::ZfsmKind::Snapshot: kind = "snapshot"; break;
+            case zfsmgr::base::ZfsmKind::Bookmark:
+                kind = "bookmark";
+                break;
             default: break;
         }
         if (op.formato == Formato::Json) {
@@ -767,6 +770,7 @@ int main(int argc, char** argv) {
             o.set("pool_root", B::json::Value(u.isPoolRoot()));
             o.set("dataset", oNulo(u.dataset));
             o.set("snapshot", oNulo(u.snapshot));
+            o.set("bookmark", oNulo(u.bookmark));
             o.set("zfs_name", oNulo(u.zfsName()));
             o.set("section", oNulo(u.section));
             B::json::Value detalle;
@@ -791,6 +795,8 @@ int main(int argc, char** argv) {
         if (u.isPoolRoot()) std::printf("pool_root\ttrue\n");
         if (!u.dataset.empty()) std::printf("dataset\t%s\n", u.dataset.c_str());
         if (!u.snapshot.empty()) std::printf("snapshot\t%s\n", u.snapshot.c_str());
+        if (!u.bookmark.empty())
+            std::printf("bookmark\t%s\n", u.bookmark.c_str());
         if (!u.zfsName().empty()) std::printf("zfs_name\t%s\n", u.zfsName().c_str());
         if (!u.section.empty()) std::printf("section\t%s\n", u.section.c_str());
         for (const std::string& d : u.detail) std::printf("detail\t%s\n", d.c_str());

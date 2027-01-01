@@ -19,7 +19,8 @@ std::vector<std::string> hijosDe(Estado& e, const ZfsmUrl& u) {
             }
             return out;
         case Nodo::Snapshot:
-            return out;  // una instantánea no tiene hijos
+        case Nodo::Bookmark:
+            return out;  // ni una instantánea ni un bookmark tienen hijos
         case Nodo::Conexion: {
             std::string texto;
             std::string err;

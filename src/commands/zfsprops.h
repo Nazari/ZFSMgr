@@ -82,4 +82,9 @@ bool areValidSendFlags(const std::string& text, std::string& bad);
 // `-n` on its transfer verbs, in case a client does not.
 bool asksDryRun(const std::string& text);
 
+// The `zfs send` flag for an incremental from `base`: `-I`, which also carries the snapshots
+// in between, from a snapshot; `-i` from a bookmark (`ds#mark`), because a bookmark keeps no
+// data and `-I` does not take one.
+const char* incrementalFlagFor(const std::string& base);
+
 }  // namespace zfsmgr::base::zfsprops

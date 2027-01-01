@@ -130,6 +130,10 @@ bool areValidSendFlags(const std::string& cadena, std::string& mala) {
     return true;
 }
 
+const char* incrementalFlagFor(const std::string& base) {
+    return base.find('#') != std::string::npos ? "-i" : "-I";
+}
+
 bool asksDryRun(const std::string& cadena) {
     std::istringstream iss(cadena);
     std::string tok;
