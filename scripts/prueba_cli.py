@@ -94,7 +94,7 @@ LOC = "local"
 def en_esta(texto):
     if LOC == "local":
         return texto
-    texto = re.sub(r"zfsm://[Ll]ocal(?=$|[/#$*\s\"'])", "zfsm://" + LOC, texto)
+    texto = re.sub(r"zfsm://[Ll]ocal(?=$|[/#+$*\s\"'])", "zfsm://" + LOC, texto)
     texto = re.sub(r"(^|\n|\s)cd [Ll]ocal(?=$|[/\s\t<])", lambda m: m.group(1) + "cd " + LOC, texto)
     # A relative URL that starts at the connection: «Local/pool/…» (never «/usr/local/…»).
     return re.sub(r"(?<![\w/.:-])[Ll]ocal(?=/)", LOC, texto)
@@ -354,7 +354,7 @@ def casos_lectura(ctx):
          # En minúsculas y en tabla, la MISMA forma que `refresh`. Antes eran tres líneas
          # propias más el volcado crudo del agente en MAYÚSCULAS=valor, dos convenciones en
          # la misma salida y sin pasar por el formateador.
-         espera=[r"^status\s+OK", r"^version\s+\d+\.\d+\.\d+\.\d+", r"^api\s+\d"],
+         espera=[r"^status\s+OK", r"^version\s+\d+\.\d+\.\d+(?:rc\d+)?\.\d+", r"^api\s+\d"],
          no_espera=[r"STATUS=OK", r"CAPS="])
 
 
@@ -2934,13 +2934,13 @@ def casos_tab_continua(ctx):
 
     `cd local<tab>` en zfsm:// no hacía nada: el único candidato era lo ya escrito y no había
     nada que alargar. Ahora una conexión sigue con «/», y un dataset ofrece «/» (si tiene
-    hijos), «@» (si tiene instantáneas) y «#».
+    hijos), «@» (si tiene instantáneas) y «+».
     """
     import pty, select
     P = POOL_LOCAL
     prepara(ctx)
     U = f"zfsm://local/{P}"
-    nombre = "tabulador: tras un nombre completo propone «/», «@», «#» o «+path/», sin repetir lo común"
+    nombre = "tabulador: tras un nombre completo propone «/», «@», «+» o «+path/», sin repetir lo común"
     fichero = os.path.join(ctx.dir_tmp, ".maestra")
     r, w = os.pipe()
     with open(fichero) as f:
@@ -2973,7 +2973,7 @@ def casos_tab_continua(ctx):
     conexion = lee(3)
     os.write(fd, f"\x15ls {en_esta(U)}\t".encode())
     pool = lee(4)
-    os.write(fd, f"\x15cd {LOC}#\t".encode())
+    os.write(fd, f"\x15cd {LOC}+\t".encode())
     seccion = lee(3)
     os.write(fd, f"\x15cd {LOC}+path/et\t".encode())
     ruta = lee(3)
@@ -2997,20 +2997,20 @@ def casos_tab_continua(ctx):
         filas = [l.rstrip() for l in texto.replace("\r", "\n").split("\n") if l.startswith("zfsm://> ")]
         return filas[-1] if filas else ""
     # Una máquina sigue con «/» (sus pools) o con `+path/` (sus ficheros): se enseñan las dos.
-    if not re.search(rf"^\s+{LOC}/\s+{LOC}+path/\s*$", conexion.replace("\r", ""), re.M):
+    if not re.search(rf"^\s+{LOC}/\s+{LOC}\+path/\s*$", conexion.replace("\r", ""), re.M):
         problemas.append(f"`cd {LOC}<tab>` no enseña «{LOC}/  {LOC}+path/»")
     if not enLinea(seccion).endswith(f"cd {LOC}+path/"):
-        problemas.append(f"`cd {LOC}#<tab>` no escribe «{LOC}+path/»")
+        problemas.append(f"`cd {LOC}+<tab>` no escribe «{LOC}+path/»")
     if not enLinea(ruta).endswith(f"cd {LOC}+path/etc/"):
         problemas.append(f"`cd {LOC}+path/et<tab>` no escribe «etc/»")
     if not enLinea(subir).endswith(f"cd {LOC}/../"):
         problemas.append(f"`cd {LOC}/..<tab>` no escribe «../»")
     if not enLinea(subir_path).endswith(f"ls zfsm://{LOC}+path/etc/../"):
         problemas.append("`ls …+path/etc/..<tab>` no escribe «../»")
-    # Y las opciones se enseñan SIN lo que comparten: «ztfc16/  ztfc16#», no la URL entera
+    # Y las opciones se enseñan SIN lo que comparten: «ztfc16/  ztfc16+», no la URL entera
     # repetida delante de cada una.
-    if not re.search(rf"^\s+{P}/\s+{P}#\s*$", pool.replace("\r", ""), re.M):
-        problemas.append("`ls <pool><tab>` no enseña «<pool>/  <pool>#» sin la URL delante")
+    if not re.search(rf"^\s+{P}/\s+{P}\+\s*$", pool.replace("\r", ""), re.M):
+        problemas.append("`ls <pool><tab>` no enseña «<pool>/  <pool>+» sin la URL delante")
     if problemas:
         ctx.fallos.append((nombre, problemas,
                            (conexion + pool + seccion + ruta + subir + subir_path)[-600:]))
@@ -3045,7 +3045,7 @@ def casos_path(ctx):
     caso(ctx, "path: info dice a qué dataset pertenece y su URL +content",
          [f"info {R}/fichero.txt"], rc=0,
          espera=[rf"^dataset\s+{re.escape(U)}$",
-                 rf"^content_url\s+{re.escape(U)}+content/fichero\.txt$"])
+                 rf"^content_url\s+{re.escape(U)}\+content/fichero\.txt$"])
     caso(ctx, "path: info del punto de montaje lo dice",
          [f"info {R}"], rc=0, espera=[rf"^mountpoint_of\s+{re.escape(U)}$"])
     caso(ctx, "path: cd a un fichero se niega",
@@ -3056,12 +3056,12 @@ def casos_path(ctx):
          [f"cd {R}/sub", "cd ..", "pwd", "cd ../../../..", "pwd"], rc=0,
          espera=[rf"^{re.escape(R)}$", r"^zfsm://local$"])
     caso(ctx, "content: cd .. sube un directorio, no un dataset",
-         [f"cd {U}+content/sub", "cd ..", "pwd"], rc=0, espera=[rf"^{re.escape(U)}+content$"])
+         [f"cd {U}+content/sub", "cd ..", "pwd"], rc=0, espera=[rf"^{re.escape(U)}\+content$"])
     caso(ctx, "path: el punto de montaje vale como el dataset, y lo dice",
          [f"get compression --on {R}"], rc=0, espera=[rf"→ {re.escape(U)}"])
     caso(ctx, "path: destroy de un subdirectorio se niega y da la URL +content",
          [f"destroy {R}/sub -y"], rc=1,
-         espera=[rf"no es un dataset; está dentro de {P}/datos", r"+content/sub"],
+         espera=[rf"no es un dataset; está dentro de {P}/datos", r"\+content/sub"],
          estado=[("el dataset sigue", f"zfs list -H -o name {P}/datos", rf"^{P}/datos$")])
     # `destroy ds+content/sub` borra ESE directorio (con -r), nunca el dataset que lo tiene.
     caso(ctx, "content: destroy de +content/sub sin -r se niega, y no toca el dataset",
@@ -3070,9 +3070,9 @@ def casos_path(ctx):
                  ("y el directorio", f"bash -c 'test -d /mnt/{P}/datos/sub && echo SI'", r"^SI$")])
     # Una sección mal escrita se rechaza en el `cd`, no después en lo que se haga dentro.
     caso(ctx, "sección desconocida: cd la rechaza",
-         [f"cd {U}#xonten"], rc=1, espera=[r"«#xonten» no es una sección"])
+         [f"cd {U}+xonten"], rc=1, espera=[r"«\+xonten» no es una sección"])
     caso(ctx, "sección desconocida: y cualquier otra orden también",
-         [f"ls {U}#prop"], rc=1, espera=[r"«#prop» no es una sección"])
+         [f"ls {U}+prop"], rc=1, espera=[r"«\+prop» no es una sección"])
     caso(ctx, "path: una ruta suelta no es una máquina",
          ["devices zfsm://local+path/dev"], rc=1, espera=[r"no es una conexión"])
     caso(ctx, "path: +path en un dataset se rechaza",
@@ -4273,7 +4273,7 @@ def casos_arranque(ctx):
     # servicios, divergiría de la remota sin que nada lo dijera.
     caso_argv(ctx, "install-daemon-local --check: es el guion de install-daemon",
               ["--lang", "es", "install-daemon-local", "--check"], rc=0,
-              espera=[r"systemctl (daemon-reload|enable)", r"VERSION='\d+\.\d+\.\d+\.\d+'",
+              espera=[r"systemctl (daemon-reload|enable)", r"VERSION='\d+\.\d+\.\d+(?:rc\d+)?\.\d+'",
                       r"/usr/local/libexec/zfsmgr-agent"])
     caso_argv(ctx, "uninstall-daemon-local --check: quita lo que el otro pone",
               ["--lang", "es", "uninstall-daemon-local", "--check"], rc=0,
