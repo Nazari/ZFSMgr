@@ -6,35 +6,16 @@
 
 namespace zfsmgr::cli::detail {
 
-// `zfs holds` NO tiene verbo tipado en el agente: se lee con una orden corriente, igual
-// que hace la interfaz. Es una lectura, no una mutación.
+// The holds of a snapshot, through the daemon's `--dump-zfs-holds` (a read: never through a
+// shell over SSH, which needed sudo and skipped the daemon).
 bool cmdHolds(Estado& e, const LineaAnalizada& linea) {
     Peticion pet;
     if (!prepara(e, linea, pet)) {
         return false;
     }
     const ZfsmUrl& destino = pet.objetivo;
-
-    std::string error;
-    const auto* p = perfilVivoDe(e, destino, error);
-    if (!p) {
-        std::fprintf(stderr, "%s\n", error.c_str());
-        return false;
-    }
-    const B::ConnectionProfile perfil = conSudo(e, *p);
     std::string out;
-    std::string err;
-    int rc = -1;
-    if (!T::runSsh(
-            e.ses->transporte, perfil,
-            H::withSudoCommand(perfil, "zfs holds -H " + B::shSingleQuote(destino.zfsName())),
-            20000, out, err, rc, {}, {}, {}, {}, false, e.ses->verboso)
-        || rc != 0) {
-        const std::string detalle = B::trim(err).empty() ? B::trim(out) : B::trim(err);
-        std::fprintf(stderr, "%s\n",
-                     detalle.empty() ? TC("t_holds_ilegibles", "no se pudieron leer los holds")
-                                     : detalle.c_str());
-        e.ultimoRc = rc == 0 ? 1 : rc;
+    if (!agente(e, destino, {"--dump-zfs-holds", destino.zfsName()}, out, 20000)) {
         return false;
     }
     Tabla t;

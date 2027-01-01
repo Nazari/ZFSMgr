@@ -1368,8 +1368,7 @@ ExecResult tiraFlujoDelPar(const GsaPeer&, const std::vector<std::string>&,
 
 // `zfs send | zfs recv` en la misma máquina, pero con el daemon EN MEDIO: lee de uno, cuenta y
 // escribe en el otro. Es lo que necesita la nivelación del planificador para ser un trabajo
-// —bytes, velocidad, cancelación—; `ejecutaTuberiaZfsLocal` los une directamente y no ve
-// nada de lo que pasa.
+// —bytes, velocidad, cancelación—, which a bare pipe between the two would not show.
 //
 // `recv` sigue leyendo de una TUBERÍA, que es lo que exige macOS (de un fichero o de un
 // socket se porta mal). Cancelar es dejar de bombear: se termina `send` y se cierra la

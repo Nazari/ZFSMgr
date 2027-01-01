@@ -751,10 +751,8 @@
     "t_from_inst_17782f": "--from <@snap>",
     "t_from_insta_ce64b3": "--from <@snapshot>",
     "t_from_url_325aa2": "--from <url>",
-    "t_fromdir_arbol_no": "the daemon-to-daemon tree failed (%s); falling back to the pipe\n",
-    "t_fromdir_destino_malo": "invalid destination for fromdir\n",
+    "t_fromdir_arbol_no": "the daemon-to-daemon tree failed (%s): nothing was copied\n",
     "t_fromdir_dos_maquinas": "the source says %s and --from says %s: one is too many\n",
-    "t_fromdir_fa_67991a": "fromdir failed (code %d)\n",
     "t_fromdir_subdir_malo": "«%s» is not a valid subdirectory: it must be relative to the dataset and contain no «..»\n",
     "t_fuerza_aun_e2d851": "Force even if it is in use.",
     "t_grupo_crear": "Creating and destroying, at any level",
@@ -774,7 +772,6 @@
     "t_hijo_hijo_9a4172": "<child-dataset> [<child-dataset>...]",
     "t_hold_puesto": "hold «%s» placed on %s\n",
     "t_hold_quitado": "hold «%s» released on %s\n",
-    "t_holds_ilegibles": "the holds could not be read",
     "t_host_port__2ddcc9": "--host <h> / --port <n> / --user <u> / --key <path>",
     "t_id_cancel__aab412": "<id> | cancel <id>",
     "t_id_vacio": "empty identifier",
@@ -1099,7 +1096,6 @@
     "t_fromdir_no_verificado": "the copy could not be verified (%s): %s is NOT deleted\n",
     "t_fromdir_verificado": "copy verified: no difference\n",
     "t_fromdir_borrado": "deleted %s from %s\n",
-    "t_fromdir_tuberia_no_borra": "copied through the pipe, where it cannot be verified: %s is NOT deleted\n",
     "t_fromdir_delete_source": "--delete-source",
     "t_fromdir_delete_source_q": "Deletes the source directory, only if the copy verifies with no difference at all.",
     "t_ej_fromdir_delete": "moves it: copies, verifies and deletes the original",
@@ -1714,11 +1710,12 @@
     "t_sch_det9": "A machine that PULLS (--origin) keeps the base of its copy on the source as a bookmark «zfsmgr-pull:<uid>:<its dataset, with «:» instead of «/»>», not as a hold: the source prunes freely and the next pull goes from the bookmark. At the source, «--pullers» lists them and «--release-puller <tag>» destroys that copy's one (or releases the hold a pull cut half-way left behind).",
     "t_pool_arg_det2": "Pool commands take the pool as their first argument, except trim, initialize and clear, whose argument is a vdev: for those the pool is given with --on. Without it, they act on the current location, which must be a pool. The words start, stop, cancel, pause and suspend are always the phase: `scrub stop` does not look for a pool called «stop», and `clear sda1` is a vdev of the current pool.",
     "t_bd_det4": "Example, standing on zfsm://fc16/tank/media:\n  breakdown fotos fotos videos videos\nleaves tank/media/fotos and tank/media/videos where there were two directories.",
-    "t_fromdir_camino": "It first tries the tree from agent to agent: the target prepares the directory and the source sends it the tree, without the data going through this machine. If that cannot be done, it goes on through a tar pipe between the two machines, and says so. «--delete-source» only deletes after copying through the tree and checking that no difference is left: through the pipe it cannot be verified, and nothing is deleted.",
+    "t_fromdir_camino": "It goes as a tree from agent to agent: the target prepares the directory and the source sends it the tree, without the data going through this machine. Both machines need their daemon; if it cannot be done, it says so and copies nothing. «--delete-source» only deletes after checking that no difference is left.",
     "t_send_level_q2": "The base is the newest snapshot both share, by guid, or a bookmark of the source that marks it: what «Level» does.",
     "t_send_level_det": "«--level» finds the base by itself, so it does not go with «--base», with files or with «--resume»/«--discard-partial». If the source already pruned that snapshot but keeps a bookmark of it, it goes in two steps: «-i» from the bookmark up to the first snapshot after it, and «-I» from there. With «-R» only a snapshot will do: «zfs send -R» does not start from a bookmark.",
     "t_send_ensayo_det": "«-n» is a dry run: it launches no job and shows the estimate of «zfs send -nv» made at the source, with the base that would really be used (also the one of «--level»). It does not go with «--resume», «--discard-partial» or a target file.",
     "t_ej_breakdown_list4": "every level",
-    "t_cp_det6b": "Mode, timestamps, owner and group are kept, also between machines, and ACLs and extended attributes where the target system takes them: what does not fit there is warned about. The owner is resolved BY NAME at the target —number 1000 is one person here and another there— and it only falls back to the number if that name does not exist."
+    "t_cp_det6b": "Mode, timestamps, owner and group are kept, also between machines, and ACLs and extended attributes where the target system takes them: what does not fit there is warned about. The owner is resolved BY NAME at the target —number 1000 is one person here and another there— and it only falls back to the number if that name does not exist.",
+    "t_fromdir_sin_preparar": "the target could not prepare the directory%s%s: nothing was copied\n"
   }
 }

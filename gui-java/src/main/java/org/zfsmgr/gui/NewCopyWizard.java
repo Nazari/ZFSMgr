@@ -284,7 +284,8 @@ public final class NewCopyWizard extends JDialog {
 
     private void load() {
         for (StatusModel.MachineView m : store.machines()) {
-            if (!m.reachable()) {
+            // Windows neither as origin nor as destination: snapshots are not sent to or from it.
+            if (!m.reachable() || m.windows()) {
                 continue;
             }
             final String id = m.id;
@@ -397,6 +398,7 @@ public final class NewCopyWizard extends JDialog {
         }
         r.originMachine = o.machine();
         r.originDataset = o.name();
+        r.originEncrypted = o.encrypted();
         r.destMachine = p.machine();
         r.destDataset = name.getText().trim();
         r.mode = once.isSelected() ? CopyPlan.Mode.ONCE : pull.isSelected() ? CopyPlan.Mode.PULL : CopyPlan.Mode.PUSH;
@@ -477,8 +479,8 @@ public final class NewCopyWizard extends JDialog {
         text.append("\n\n").append(L("It will take about %1; %2 has %3 free.", "Ocupará unos %1; en %2 quedan %3 libres.",
                 StatusModel.bytesText(o.used()), p.machineName(), p.free()));
         if (o.encrypted()) {
-            text.append('\n').append(L("The origin is encrypted. Kept up to date, it travels raw: the copy is encrypted too and %1 does not need the key. Copied once, it is sent decrypted: the origin's key has to be loaded.",
-                    "El origen está cifrado. Si se mantiene al día viaja en crudo: la copia también queda cifrada y %1 no necesita la clave. Si se copia una vez, se envía descifrado: la clave del origen tiene que estar cargada.", p.machineName()));
+            text.append('\n').append(L("The origin is encrypted: it travels raw, so the copy is encrypted too and %1 does not need the key.",
+                    "El origen está cifrado: viaja en crudo, así que la copia también queda cifrada y %1 no necesita la clave.", p.machineName()));
         }
         summary.setText(text.toString());
         commands.setText(String.join("\n", CopyPlan.commands(r)));

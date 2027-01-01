@@ -333,9 +333,9 @@ std::unique_ptr<Sesion> crearSesionDeFondo(const std::string& dirConfig,
 
 namespace {
 
-// La clave con la que la interfaz recuerda una conexión en sus ajustes: el identificador
-// en minúsculas, o el nombre si no hay identificador. Tiene que coincidir EXACTAMENTE con
-// `MainWindow::connectionPersistKey`, o cada mitad marcaría una cosa distinta.
+// The key a connection is remembered by in config.json («disconnected_connections»): the
+// id in lower case, or the name when there is no id. Reading and writing must use the same
+// one, or each half would mark a different thing.
 std::string clavePersistencia(const std::string& idONombre) {
     return B::toLowerAscii(B::trim(idONombre));
 }

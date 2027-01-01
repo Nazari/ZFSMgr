@@ -1579,11 +1579,10 @@ const std::vector<Orden> kOrdenes = {
       {{"t_fromdir_delete_source", "--delete-source"}, {"t_fromdir_delete_source_q", "Borra el directorio de origen, solo si la copia se verifica sin ninguna diferencia."}}},
      {{"t_no_es_la_i_ace907", "NO es la inversa de todir, aunque el nombre lo sugiera: la inversa de todir es "
       "assemble. Esto crea el contenido de un dataset A PARTIR de un directorio."},
-      {"t_fromdir_camino", "Primero prueba el árbol de agente a agente: el destino prepara el directorio "
-      "y el origen le manda el árbol, sin que los datos pasen por esta máquina. Si no se puede, "
-      "sigue por una tubería tar entre las dos máquinas, y lo dice. «--delete-source» solo borra "
-      "tras copiar por el árbol y comprobar que no queda ninguna diferencia: por la tubería no se "
-      "puede verificar, y no borra nada."}},
+      {"t_fromdir_camino", "Va como árbol de agente a agente: el destino prepara el directorio y el "
+      "origen le manda el árbol, sin que los datos pasen por esta máquina. Las dos máquinas "
+      "necesitan su daemon; si no se puede, lo dice y no copia nada. «--delete-source» solo borra "
+      "tras comprobar que no queda ninguna diferencia."}},
      Objetivo::Dataset,
      {{"ruta", Ranura::Tipo::Ruta, Ranura::Cuantas::Una}}},
 

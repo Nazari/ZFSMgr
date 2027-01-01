@@ -38,9 +38,9 @@ bool ejecutaConPatrones(Estado& e, const std::string& orden, const LineaAnalizad
         for (const std::string& d : destinos) {
             q.notas.push_back("  " + d);
         }
-        // Destroying or rolling back many at once is the most dangerous thing a line can do:
-        // the number of them is what gets typed.
-        if (orden == "destroy" || orden == "rollback") {
+        // Destroying many at once is the most dangerous thing a line can do: the number of
+        // them is what gets typed. (rollback takes no patterns: see reglasDePatron.)
+        if (orden == "destroy") {
             q.irreversible = true;
             q.escribir = std::to_string(destinos.size());
         }

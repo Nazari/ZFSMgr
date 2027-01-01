@@ -151,17 +151,6 @@ std::vector<std::string> specificProperties(const std::vector<std::string>& prop
     return {"--dump-zfs-get-json", lista, o};
 }
 
-std::vector<std::string> permissionsOfMany(const std::vector<std::string>& datasets) {
-    std::vector<std::string> argv{"--dump-zfs-allow-batch"};
-    for (const std::string& d : datasets) {
-        const std::string t = limpia(d);
-        if (!t.empty()) {
-            argv.push_back(t);
-        }
-    }
-    return argv.size() < 2 ? std::vector<std::string>{} : argv;
-}
-
 std::vector<std::string> poolGuidsAndStates() { return {"--dump-zpool-guid-status-batch"}; }
 
 std::vector<std::string> mounts() { return {"--dump-zfs-mount"}; }
@@ -316,10 +305,6 @@ std::vector<std::string> setBindAddress(const std::string& direccion) {
 
 std::vector<std::string> copyLocal(const std::string& cargaB64) {
     return withOne("--mutate-copy-local", cargaB64);
-}
-
-std::vector<std::string> permissionsBatch(const std::string& cargaB64) {
-    return withOne("--mutate-zfs-allow-batch", cargaB64);
 }
 
 bool canEnqueue(const std::string& verbo) {

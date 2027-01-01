@@ -76,11 +76,8 @@ bool isValidDestinationPath(const std::string& directory);
 
 // --- FromDir -----------------------------------------------------------------
 //
-// **It is the only one of the four that cannot be an RPC**, and not by oversight: the
-// agent's verb reads a tar off standard input, and the RPC channel has no standard input. So
-// a pipeline is built with both ends over SSH and the machine of whoever is driving in the
-// middle, since that is the one holding both sets of credentials. The daemon says so itself
-// in the comment on `runMutateAdvancedFromDir`.
+// It goes as a tree between the two daemons: `argvFromDirPrepare` on the target, then the
+// tree job (transfer.h). There is no pipe through a shell any more.
 //
 // What does belong here are its RULES, which until now lived inside an interface function
 // and belonged to nobody else.
@@ -92,12 +89,6 @@ bool isValidDestinationPath(const std::string& directory);
 //
 // Empty IS valid: it means the root of the dataset.
 bool isValidRelativeSubdir(const std::string& rel);
-
-// `--mutate-advanced-fromdir <dataset> [<rel>]`
-//
-// `rel` is only added when it is not empty: the verb treats it as optional, and sending it
-// an empty string behind is asking it to decide what that means.
-std::vector<std::string> argvFromDir(const std::string& dataset, const std::string& rel);
 
 // Where a content comes from: the directory and the machine it is on.
 struct FromDirSource {

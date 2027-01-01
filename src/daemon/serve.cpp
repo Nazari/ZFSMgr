@@ -77,8 +77,7 @@ void persistJobsLocked() {
           << "\",\"state\":\"" << jobStateName(j.state) << "\",\"snap\":\"" << jsonEscape(j.snap)
           << "\",\"peerHost\":\"" << jsonEscape(j.peerHost) << "\",\"peerPort\":" << j.peerPort
           << ",\"baseSnap\":\"" << jsonEscape(j.baseSnap) << "\",\"sendFlags\":\""
-          << jsonEscape(j.sendFlags) << "\",\"pipeCmd\":\"" << jsonEscape(j.pipeCmd)
-          << "\",\"dstDataset\":\"" << jsonEscape(j.dstDataset)
+          << jsonEscape(j.sendFlags) << "\",\"dstDataset\":\"" << jsonEscape(j.dstDataset)
           << "\",\"bytes\":" << j.bytesTransferred << ",\"rateMiBs\":" << j.rateMiBs
           << ",\"elapsedSecs\":" << j.elapsedSecs << ",\"startedAt\":\""
           << jsonEscape(j.startedAtUtc) << "\",\"finishedAt\":\"" << jsonEscape(j.finishedAtUtc)
@@ -128,7 +127,6 @@ void loadPersistedJobsAtStartup() {
         j.peerPort = static_cast<int>(v["peerPort"].toInt());
         j.baseSnap = v["baseSnap"].toString();
         j.sendFlags = v["sendFlags"].toString();
-        j.pipeCmd = v["pipeCmd"].toString();
         j.dstDataset = v["dstDataset"].toString();
         j.description = v["desc"].toString();
         j.bytesTransferred = static_cast<uint64_t>(v["bytes"].toInt());
@@ -1319,9 +1317,10 @@ ExecResult rpcJobCancel(ServerState&, const std::string&, const std::vector<std:
             exec.out = "ERROR=job not found\n";
         } else {
             DaemonJob& j = it->second;
-            // Una nivelación del planificador puede estar EN COLA esperando turno:
-            // cancelarla ahí es lo mismo, que no llegue a empezar.
-            const bool enColaGsa = j.state == JobState::Queued && j.type == "gsa-level";
+            // A levelling or a pull of the scheduler may be QUEUED waiting for its turn (the
+            // same queue, gsaLanzaTrabajo): cancelling it there means it never starts.
+            const bool enColaGsa =
+                j.state == JobState::Queued && (j.type == "gsa-level" || j.type == "gsa-pull");
             if (j.state != JobState::Running && !enColaGsa) {
                 exec.rc = 1;
                 exec.out = "ERROR=job not running\n";

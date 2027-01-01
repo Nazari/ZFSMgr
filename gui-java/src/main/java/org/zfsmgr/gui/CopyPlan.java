@@ -48,6 +48,8 @@ public final class CopyPlan {
         public String originRoleForDest = "";
         /** «20261122-1905», for the one-off snapshot's name. */
         public String stamp = "";
+        /** The origin is encrypted: a one-off copy then travels raw (-w), like a kept one. */
+        public boolean originEncrypted;
     }
 
     static String url(String machine, String dataset) {
@@ -110,7 +112,9 @@ public final class CopyPlan {
             case ONCE -> {
                 String snap = "copia-" + r.stamp;
                 c.add("create @" + snap + " --on " + origin);
-                c.add("send " + dest + " --from " + origin + "@" + snap);
+                // Raw when encrypted: the data never travels decrypted, the key need not be
+                // loaded, and the copy stays encrypted, as with a copy kept up to date.
+                c.add("send " + dest + " --from " + origin + "@" + snap + (r.originEncrypted ? " -w" : ""));
             }
             case PULL -> {
                 if (!r.destRoleForOrigin.equals("full")) {

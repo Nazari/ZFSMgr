@@ -48,12 +48,6 @@ struct StorableSecret {
     std::string secret;
 };
 
-enum class StreamCodec {
-    Zstd,
-    Gzip,
-    None,
-};
-
 // Collapses whitespace and trims to `maxLen` CHARACTERS —not bytes—, so a line can be
 // written into the log without splitting a UTF-8 character in half.
 std::string oneLine(const std::string& v, int maxLen = 220);
@@ -87,10 +81,6 @@ std::string buildWindowsMountPrecheckCommand(const std::string& datasetName,
 std::string streamProgressPipeFilter();
 std::string buildPipedTransferCommand(const std::string& sendSegment,
                                       const std::string& recvSegment);
-std::string streamCodecName(StreamCodec codec);
-StreamCodec chooseStreamCodec(bool hasZstdBoth, bool hasGzipBoth);
-std::string buildTarSourceCommand(bool isWindows, const std::string& mountPath, StreamCodec codec);
-std::string buildTarDestinationCommand(bool isWindows, const std::string& mountPath, StreamCodec codec);
 
 // Prepends the directories `zfs` usually lives in, for when a non-interactive session's PATH
 // does not carry them.
@@ -517,12 +507,6 @@ bool readsSudoPasswordFromStdin(const std::string& cmd);
 // `stdinPayload`.
 std::string sudoStdin(const ConnectionProfile& p, const std::string& cmd,
                       const std::string& stdinPayload);
-// A local shell pipeline `srcCmd | dstCmd` where each end is a withSudoCommand of its
-// profile (already wrapped in ssh if remote). `stdinOut` is what the pipeline must receive on stdin: the
-// passwords of both ends, which reach each end without passing through any argv.
-std::string sudoPipeline(const ConnectionProfile& src, const std::string& srcCmd,
-                         const ConnectionProfile& dst, const std::string& dstCmd,
-                         std::string& stdinOut);
 std::string agentCommand(const ConnectionProfile& p, const std::string& agentArgs);
 std::string agentShellCommand(const ConnectionProfile& p,
                               const std::vector<std::string>& agentArgs);

@@ -32,6 +32,11 @@ public final class StatusModel {
         public boolean reachable() {
             return loaded && failure.isEmpty() && Json.bool(overview, "reachable", false);
         }
+
+        /** Snapshots are not sent to or from Windows (the CLI refuses it): not offered there. */
+        public boolean windows() {
+            return Json.str(overview, "os").equalsIgnoreCase("windows");
+        }
     }
 
     public record Summary(int machines, int answering, int pools, int poolsWithProblems,

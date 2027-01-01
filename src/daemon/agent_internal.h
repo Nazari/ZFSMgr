@@ -252,7 +252,7 @@ enum class JobState { Queued, Running, Done, Failed, Cancelled };
 
 struct DaemonJob {
     std::string id;
-    std::string type;  // "send-to-peer" | "file-to-peer" | "pipe-local" | "mutation"
+    std::string type;  // "send-to-peer" | "file-to-peer" | "gsa-level" | "gsa-pull" | "mutation"
     std::string snap;
     std::string peerHost;
     int peerPort{0};
@@ -262,8 +262,7 @@ struct DaemonJob {
     // Testigo de reanudación. Cuando viene, `zfs send -t` continúa la transfer
     // cortada en vez de mandarlo todo otra vez, y snap/baseSnap/sendFlags se ignoran.
     std::string resumeToken;
-    std::string pipeCmd;       // base64-encoded shell command (pipe-local only)
-    std::string dstDataset;    // destination dataset (pipe-local only)
+    std::string dstDataset;    // destination (gsa jobs)
     std::string submittedCmd;  // agent command being run (type "mutation")
     std::string resultOut;     // captured stdout of a "mutation" job
     int resultRc{0};           // exit code of a "mutation" job
@@ -695,25 +694,12 @@ int runStreamPair(const std::vector<std::string>& producer,
 bool validSyncCodec(const std::string& codec);
 int runSyncTempTarSource(const std::vector<std::string>& params);
 int runSyncTempTarDest(const std::vector<std::string>& params);
-int runMutateAdvancedFromDir(const std::vector<std::string>& params);
 #endif  // _WIN32
 #ifdef __APPLE__
 std::set<std::string> zvolsExpuestosMacos();
 #endif
 ExecResult conDispositivoDeVolumen(ExecResult lista);
-bool decodeZfsAllowBatch(const std::string& payloadB64, std::vector<std::vector<std::string>>& out,
-                         std::string& errMsg);
-ExecResult runZfsAllowBatchCapture(const std::string& payloadB64);
 ExecResult runCopyLocalCapture(const std::string& payloadB64);
-#ifndef _WIN32
-bool decodeZfsPipeLocal(const std::string& payloadB64, std::vector<std::string>& sendArgv,
-                        std::vector<std::string>& recvArgv, std::string& errMsg);
-ExecResult ejecutaTuberiaZfsLocal(const std::vector<std::string>& sendArgv,
-                                  const std::vector<std::string>& recvArgv);
-ExecResult runZfsPipeLocalCapture(const std::string& payloadB64);
-#else
-ExecResult ejecutaTuberiaZfsLocal(const std::vector<std::string>&, const std::vector<std::string>&);
-#endif  // _WIN32
 int runMutateShellGeneric(const std::string& payloadB64);
 #ifdef HAVE_LIBZFS_CORE
 bool lzcEnsureInit();

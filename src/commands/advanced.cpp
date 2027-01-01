@@ -114,19 +114,6 @@ bool isValidRelativeSubdir(const std::string& rel) {
            && r.find('\t') == std::string::npos;
 }
 
-std::vector<std::string> argvFromDir(const std::string& dataset, const std::string& rel) {
-    const std::string ds = zfsmgr::base::trim(dataset);
-    const std::string r = zfsmgr::base::trim(rel);
-    if (!utilizable(ds) || !isValidRelativeSubdir(r)) {
-        return {};
-    }
-    std::vector<std::string> argv{"--mutate-advanced-fromdir", ds};
-    if (!r.empty()) {
-        argv.push_back(r);
-    }
-    return argv;
-}
-
 namespace {
 
 // El último tramo de una ruta, con las dos formas de separador.

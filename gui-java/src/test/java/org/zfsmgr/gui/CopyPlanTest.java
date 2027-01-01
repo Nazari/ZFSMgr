@@ -77,6 +77,9 @@ class CopyPlanTest {
         assertEquals(List.of("create @copia-20261122-1905 --on zfsm://unib/ppal/user/srvs",
                 "send zfsm://local/back/user/srvs --from zfsm://unib/ppal/user/srvs@copia-20261122-1905"),
                 CopyPlan.commands(r));
+        r.originEncrypted = true;
+        assertEquals("send zfsm://local/back/user/srvs --from zfsm://unib/ppal/user/srvs@copia-20261122-1905 -w",
+                CopyPlan.commands(r).get(1), "an encrypted origin is copied raw");
     }
 
     @Test

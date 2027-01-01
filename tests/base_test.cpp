@@ -271,15 +271,9 @@ void caso11() {
                   "montados: ninguno montado no es un error");
     }
 
-    igual(H::streamCodecName(H::StreamCodec::Zstd), "zstd-fast", "nombre del codec zstd");
-    comprobar(H::chooseStreamCodec(true, true) == H::StreamCodec::Zstd, "zstd gana a gzip");
-    comprobar(H::chooseStreamCodec(false, true) == H::StreamCodec::Gzip, "gzip si no hay zstd");
-    comprobar(H::chooseStreamCodec(false, false) == H::StreamCodec::None, "sin codec si no hay ninguno");
-    // El destino Unix repite %1 dos veces: si format solo sustituyera la primera, el
-    // tar acabaria extrayendo en el directorio equivocado.
-    comprobar(contains(H::buildTarDestinationCommand(false, "/m", H::StreamCodec::None),
-                       "mkdir -p '/m' && tar --acls --xattrs -xpf - -C '/m'"),
-              "buildTarDestinationCommand sustituye las DOS apariciones de %1");
+    // A repeated %1 is replaced every time, not only the first.
+    igual(zfsmgr::base::format("%1 y %1", {"x"}), "x y x",
+          "format sustituye todas las apariciones");
 
     igual(H::stripToJson("basura {\"a\":1}"), "{\"a\":1}", "stripToJson descarta lo previo");
     igual(H::stripToJson("sin llave"), "sin llave", "stripToJson devuelve tal cual si no hay");
@@ -335,25 +329,6 @@ void caso12() {
         igual(H::sudoStdin(p, conPw, std::string()), "rpq231\n", "la contrasena, sola");
         igual(H::sudoStdin(p, conPw, "BIN"), "rpq231\nBIN", "la contrasena, y detras los datos");
         igual(H::sudoStdin(p, "zfs list", "BIN"), "BIN", "una orden sin sudo no la recibe");
-        {
-            // Both ends of a pipeline: both passwords in the pipeline's stdin, none in it.
-            zfsmgr::base::ConnectionProfile otro = p;
-            otro.password = "otraClave";
-            std::string entrada;
-            const std::string t = H::sudoPipeline(
-                p, "ssh a " + zfsmgr::base::shSingleQuote(H::withSudoCommand(p, "tar c")), otro,
-                H::withSudoCommand(otro, "recv"), entrada);
-            igual(entrada, "rpq231\notraClave\n", "las dos contrasenas, en orden");
-            comprobar(!contains(t, "rpq231") && !contains(t, "otraClave"), "ninguna en la tuberia");
-            // And it really runs: each end gets ITS password as its first line, and the
-            // receiving end gets the sender's output after it. The ends stand in for sudo
-            // by reading one line, as sudo -S does.
-            const std::string falsa =
-                H::sudoPipeline(p, "sh -c 'IFS= read -r x; echo \"S:$x\"'", otro,
-                                "sh -c 'IFS= read -r x; echo \"D:$x\"; cat'", entrada);
-            const auto r = zfsmgr::base::runExecStream("sh", {"-c", falsa}, entrada, 10000, {});
-            igual(r.out, "D:otraClave\nS:rpq231\n", "cada punta recibe su contrasena");
-        }
         // En Windows no hay sudo: la orden sale intacta.
         p.osType = "Windows 11";
         igual(H::withSudoCommand(p, "zfs list"), "zfs list", "en Windows no se envuelve en sudo");
@@ -1720,31 +1695,6 @@ void caso33() {
         comprobar(es[4].who == ZA::Who::Everyone && es[4].name.empty(),
                   "zfsallow: «everyone» no nombra a nadie");
 
-        // Y el camino de vuelta: el argv que hay que ejecutar.
-        const auto conceder = ZA::argvAllow(es[1], "wperm/d");
-        igual(conceder.at(0), "allow", "zfsallow: la orden");
-        comprobar(std::find(conceder.begin(), conceder.end(), "-d") != conceder.end(),
-                  "zfsallow: «solo descendientes» lleva -d");
-        comprobar(std::find(conceder.begin(), conceder.end(), "-u") != conceder.end(),
-                  "zfsallow: y a un usuario, -u");
-        igual(conceder.back(), "wperm/d", "zfsallow: el dataset al final");
-        igual(ZA::argvUnallow(es[1], "wperm/d").at(0), "unallow",
-              "zfsallow: retirar es la misma forma con otra orden");
-
-        // «aqui y en los descendientes» va SIN bandera de alcance: es lo que hace `zfs
-        // allow` por omision, y ponerle una lo estrecharia.
-        const auto ambos = ZA::argvAllow(es[2], "wperm/d");
-        comprobar(std::find(ambos.begin(), ambos.end(), "-l") == ambos.end()
-                      && std::find(ambos.begin(), ambos.end(), "-d") == ambos.end(),
-                  "zfsallow: el alcance de los dos no lleva bandera");
-
-        // «everyone» no lleva nombre en el argv: el destinatario ES la bandera.
-        const auto todos = ZA::argvAllow(es[4], "wperm/d");
-        comprobar(std::find(todos.begin(), todos.end(), "-e") != todos.end(),
-                  "zfsallow: everyone lleva -e");
-        comprobar(std::find(todos.begin(), todos.end(), "everyone") == todos.end(),
-                  "zfsallow: y NO repite la palabra como destinatario");
-
         // «Create time permissions» no nombra a nadie: su linea es SOLO la lista de
         // permisos. Sin ese caso se saltaba entera, y esos permisos —los que hereda quien
         // cree un descendiente— no salian por ninguna parte.
@@ -1752,10 +1702,6 @@ void caso33() {
         comprobar(crear.size() == 1, "zfsallow: «al crear» se lee aunque no nombre a nadie");
         comprobar(crear.at(0).scope == ZA::Scope::OnCreate, "zfsallow: con su alcance");
         comprobar(crear.at(0).permissions.size() == 2, "zfsallow: y sus dos permisos");
-        const auto argvCreate = ZA::argvAllow(crear.at(0), "p/d");
-        comprobar(std::find(argvCreate.begin(), argvCreate.end(), "-c") != argvCreate.end(),
-                  "zfsallow: y se concede con -c");
-        comprobar(argvCreate.size() == 4, "zfsallow: sin destinatario: allow -c <perms> <ds>");
 
         // Los textos de ZFS, que son CONTRATO: el tsv y el json del interprete los llevan y
         // un guion puede estar comparandolos. Cambiarlos por algo mas legible lo romperia
@@ -3216,13 +3162,21 @@ void caso45() {
 
         // Que ordenes cambian el estado del otro lado. Es la funcion de la que depende
         // que una mutacion que pudo llegar NO se reenvie.
-        struct { const char* verbo; bool muta; } verbos[] = {
-            {"--mutate-zfs-destroy", true}, {"--zfs-pipe-local", true},
-            {"--zfs-send-to-peer", true},   {"--zfs-recv-listen", true},
+        struct {
+            const char* verbo;
+            bool muta;
+        } verbos[] = {
+            {"--mutate-zfs-destroy", true},
+            {"--mutate-copy-local", true},
+            {"--zfs-send-to-peer", true},
+            {"--zfs-recv-listen", true},
             {"--repair-alt-mountpoints", true},
-            {"--job-submit", true},         {"--job-cancel", true},
-            {"--dump-zfs-list-all", false}, {"--health", false},
-            {"--heartbeat", false},         {"--job-status", false},
+            {"--job-submit", true},
+            {"--job-cancel", true},
+            {"--dump-zfs-list-all", false},
+            {"--health", false},
+            {"--heartbeat", false},
+            {"--job-status", false},
         };
         for (const auto& v : verbos) {
             comprobar(T::isMutatingAgentCommand({v.verbo}) == v.muta,
@@ -4739,21 +4693,7 @@ void caso49() {
             comprobar(!AV::isValidRelativeSubdir("con\ttabulador"),
                       "desdedir: un tabulador rompe el registro y la vista previa");
 
-            const auto fd = AV::argvFromDir("tank/datos", "copia");
-            comprobar(fd == std::vector<std::string>{"--mutate-advanced-fromdir", "tank/datos",
-                                                     "copia"},
-                      "desdedir: el argv lleva dataset y subdirectorio");
-            // Sin subdirectorio NO se manda una cadena vacía detrás: el verbo lo trata como
-            // opcional y una vacía le pide que decida qué significa.
-            const auto fdRaiz = AV::argvFromDir("tank/datos", "");
-            comprobar(fdRaiz == std::vector<std::string>{"--mutate-advanced-fromdir", "tank/datos"},
-                      "desdedir: a la raíz se manda solo el dataset");
-            comprobar(AV::argvFromDir("tank/datos", "../fuera").empty(),
-                      "desdedir: con un subdirectorio que no vale no se manda nada");
-            comprobar(AV::argvFromDir("", "copia").empty(),
-                      "desdedir: sin dataset tampoco");
-
-            // La primera mitad, la que permite hacerlo sin tubería de shell.
+            // The target prepares the directory; the tree between daemons does the rest.
             const auto prep = AV::argvFromDirPrepare("tank/datos", "copia/2026");
             comprobar(prep == std::vector<std::string>{"--mutate-advanced-fromdir-prepare",
                                                        "tank/datos", "copia/2026"},

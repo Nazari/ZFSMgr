@@ -76,8 +76,7 @@ std::vector<std::string> accounts(const std::string& kind);
 // Several properties of one object in a single query. The list goes COMMA-SEPARATED in one
 // argument, not as loose arguments: asking one at a time is N round trips.
 std::vector<std::string> specificProperties(const std::vector<std::string>& properties,
-                                              const std::string& object);
-// The permissions of several datasets at once.
+                                            const std::string& object);
 std::vector<std::string> permissionsOfMany(const std::vector<std::string>& datasets);
 // The GUID and the state of ALL pools at once, which is what a refresh needs. It takes no
 // arguments: asking pool by pool was N round trips per refresh.
@@ -186,7 +185,6 @@ std::vector<std::string> setBindAddress(const std::string& address);
 // `--mutate-copy-local <carga>`: copiar dentro de una máquina con el motor del proyecto, no
 // con el `rsync` del sistema.
 std::vector<std::string> copyLocal(const std::string& payloadB64);
-std::vector<std::string> permissionsBatch(const std::string& payloadB64);
 
 // ── Jobs ─────────────────────────────────────────────────────────────────────
 

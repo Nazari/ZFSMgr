@@ -398,7 +398,7 @@ detrás. Copiar y Nivelar tenían cada uno tres:
 
 Los seis fuera: **entre máquinas, la copia va por los dos daemons o no va**, y si ese
 camino no se puede montar se dice con un mensaje entendible en vez de salir por un camino
-peor sin avisar. Dentro de una misma máquina queda el verbo tipado `--zfs-pipe-local`, que
+peor sin avisar. Dentro de una misma máquina quedaba el verbo tipado `--zfs-pipe-local` (retirado después, sin llamadas), que
 el daemon ejecuta con `execvp` sin shell de por medio; si tampoco está, tampoco se cae a
 shell. Son 276 líneas menos y ninguna construcción de órdenes de shell en la ruta de copia.
 

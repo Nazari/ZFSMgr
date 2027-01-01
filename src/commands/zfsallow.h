@@ -51,12 +51,4 @@ const char* zfsToken(Who q);
 // delegated— returns an empty list and is NOT an error.
 std::vector<Entry> parse(const std::string& output);
 
-// The argv for `zfs allow` and for `zfs unallow` for one entry, with the dataset last.
-//
-// An argv and not a string, deliberately: what runs it is the daemon with `execvp`, and a
-// string would have to be split again —and a user name with a space in it would break the
-// split.
-std::vector<std::string> argvAllow(const Entry& e, const std::string& dataset);
-std::vector<std::string> argvUnallow(const Entry& e, const std::string& dataset);
-
 }  // namespace zfsmgr::base::zfsallow

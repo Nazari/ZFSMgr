@@ -113,13 +113,6 @@ int main(int argc, char* argv[]) {
         }
         return runSyncTempTarDest(std::vector<std::string>(args.begin() + 2, args.end()));
     }
-    if (cmd == "--mutate-advanced-fromdir") {
-        if (args.size() < 3) {
-            printUsage(args[0].c_str());
-            return 2;
-        }
-        return runMutateAdvancedFromDir(std::vector<std::string>(args.begin() + 2, args.end()));
-    }
 #endif
     if (cmd == "--mutate-shell-generic") {
         if (args.size() < 3) {

@@ -182,57 +182,6 @@ std::string buildPipedTransferCommand(const std::string& sendSegment, const std:
         + recvSegment;
 }
 
-std::string streamCodecName(StreamCodec codec) {
-    switch (codec) {
-        case StreamCodec::Zstd:
-            return ("zstd-fast");
-        case StreamCodec::Gzip:
-            return ("gzip-fast");
-        case StreamCodec::None:
-        default:
-            return ("none");
-    }
-}
-
-StreamCodec chooseStreamCodec(bool hasZstdBoth, bool hasGzipBoth) {
-    if (hasZstdBoth) {
-        return StreamCodec::Zstd;
-    }
-    if (hasGzipBoth) {
-        return StreamCodec::Gzip;
-    }
-    return StreamCodec::None;
-}
-
-std::string buildTarSourceCommand(bool isWindows, const std::string& mountPath, StreamCodec codec) {
-    switch (codec) {
-        case StreamCodec::Zstd:
-            return isWindows
-                       ? format("$p=%1; tar -cf - -C $p . | zstd -1 -T0 -q -c", {shSingleQuote(mountPath)})
-                       : format("tar --acls --xattrs -cpf - -C %1 . | zstd -1 -T0 -q -c", {shSingleQuote(mountPath)});
-        case StreamCodec::Gzip:
-            return isWindows
-                       ? format("$p=%1; tar -cf - -C $p . | gzip -1 -c", {shSingleQuote(mountPath)})
-                       : format("tar --acls --xattrs -cpf - -C %1 . | gzip -1 -c", {shSingleQuote(mountPath)});
-        case StreamCodec::None:
-        default:
-            return isWindows
-                       ? format("$p=%1; tar -cf - -C $p .", {shSingleQuote(mountPath)})
-                       : format("tar --acls --xattrs -cpf - -C %1 .", {shSingleQuote(mountPath)});
-    }
-}
-
-std::string buildTarDestinationCommand(bool isWindows, const std::string& mountPath, StreamCodec codec) {
-    const std::string decodePipe =
-        (codec == StreamCodec::Zstd) ? ("zstd -d -q -c - | ")
-        : (codec == StreamCodec::Gzip) ? ("gzip -d -c - | ")
-        : std::string();
-    if (isWindows) {
-        return format("$ProgressPreference='SilentlyContinue'; $p=%1; if (!(Test-Path $p)) { New-Item -ItemType Directory -Force -Path $p | Out-Null }; %2tar -xpf - -C $p", {shSingleQuote(mountPath), decodePipe});
-    }
-    return format("mkdir -p %1 && %2tar --acls --xattrs -xpf - -C %1", {shSingleQuote(mountPath), decodePipe});
-}
-
 std::string withUnixSearchPathCommand(const std::string& cmd) {
     return format("PATH=\"$PATH:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/local/sbin:/usr/local/zfs/bin:/usr/sbin:/sbin:/usr/bin:/bin\"; "
                "export PATH; %1", {cmd});
@@ -559,27 +508,6 @@ std::string sudoStdin(const ConnectionProfile& p, const std::string& cmd,
     return p.password + "\n" + stdinPayload;
 }
 
-std::string sudoPipeline(const ConnectionProfile& src, const std::string& srcCmd,
-                         const ConnectionProfile& dst, const std::string& dstCmd,
-                         std::string& stdinOut) {
-    // Both ends may need a password, and the receiving end's stdin is the stream. So both
-    // passwords come in the pipeline's own stdin, are read into shell variables (never
-    // exported, never in an argv: `read` and `printf` are builtins), and each is given to
-    // its end as the first line of what that end reads.
-    //
-    // Decided by the profiles, not by the commands: the ends usually arrive already wrapped
-    // in `ssh host '…'`, so the sudo prefix is no longer at the start.
-    const bool pideOrigen = sudoNeedsPassword(src);
-    const bool pideDestino = sudoNeedsPassword(dst);
-    stdinOut = (pideOrigen ? src.password : std::string()) + "\n"
-               + (pideDestino ? dst.password : std::string()) + "\n";
-    const std::string origen =
-        pideOrigen ? "printf '%s\\n' \"$zm_ps\" | " + srcCmd : srcCmd + " </dev/null";
-    return "IFS= read -r zm_ps; IFS= read -r zm_pd; { "
-           + std::string(pideDestino ? "printf '%s\\n' \"$zm_pd\"; " : "") + origen + "; } | "
-           + dstCmd;
-}
-
 std::string agentCommand(const ConnectionProfile& p, const std::string& agentArgs) {
     if (isWindowsOsType(p.osType)) {
         // El "&" no es decorativo: en PowerShell una cadena entrecomillada al principio
@@ -672,11 +600,11 @@ std::string sshHostKeyProblemHint(const std::string& sshStderr) {
 }
 
 bool isCliOnlyAgentCommand(const std::string& verb) {
-    // Estos cuatro no se sirven por RPC a propósito: transportan flujos por la entrada
-    // y la salida estándar, que el canal RPC no lleva.
+    // These are not served over RPC on purpose: they carry streams on standard input and
+    // output, which the RPC channel does not.
     const std::string v = trim(verb);
-    return v == "--mutate-shell-generic" || v == "--mutate-advanced-fromdir"
-        || v == "--mutate-sync-temp-tar-source" || v == "--mutate-sync-temp-tar-dest";
+    return v == "--mutate-shell-generic" || v == "--mutate-sync-temp-tar-source"
+           || v == "--mutate-sync-temp-tar-dest";
 }
 
 std::string windowsGptTypeName(const std::string& guid) {

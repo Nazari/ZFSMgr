@@ -634,28 +634,6 @@ const TablaDeVerbos& tablaDeVerbos() {
             return runExecCapture("zfs", {"recv", "-A", p.params[0]});
         });
 
-        t.pon({"--dump-zfs-allow-batch"}, [](const Peticion& p) -> ExecResult {
-            ExecResult r;
-            if (p.params.empty()) {
-                r.rc = 2;
-                ponCodigo(r, "usage",
-                          {std::string(p.argv0) + " --dump-zfs-allow-batch <ds1> [ds2...]"});
-                return r;
-            }
-            r.rc = 0;
-            for (const auto& ds : p.params) {
-                r.out += "__ZFSMGR_ALLOW_BEGIN__ " + ds + "\n";
-                ExecResult res = runExecCapture("zfs", {"allow", ds});
-                r.out += res.out;
-                if (!res.err.empty())
-                    r.out += res.err;
-                r.out += "__ZFSMGR_ALLOW_RC__ " + ds + " " + std::to_string(res.rc) + "\n";
-                r.out += "__ZFSMGR_ALLOW_END__ " + ds + "\n";
-                if (res.rc != 0)
-                    r.rc = res.rc;
-            }
-            return r;
-        });
         t.pon({"--dump-zfs-get-gsa-raw-all-pools"},
               [](const Peticion& p) -> ExecResult { return runDumpGsaRawAllPoolsCapture(); });
         t.pon({"--dump-zfs-get-gsa-raw-recursive"}, [](const Peticion& p) -> ExecResult {
@@ -1221,16 +1199,6 @@ const TablaDeVerbos& tablaDeVerbos() {
             }
             return runGenericMutationCapture("zpool", p.params[0]);
         });
-        t.pon({"--mutate-zfs-allow-batch"}, [](const Peticion& p) -> ExecResult {
-            ExecResult r;
-            if (p.params.size() < 1) {
-                r.rc = 2;
-                ponCodigo(r, "usage",
-                          {std::string(p.argv0) + " --mutate-zfs-allow-batch <payload-b64>"});
-                return r;
-            }
-            return runZfsAllowBatchCapture(p.params[0]);
-        });
         t.pon({"--mutate-copy-local"}, [](const Peticion& p) -> ExecResult {
             ExecResult r;
             if (p.params.size() < 1) {
@@ -1382,15 +1350,6 @@ const TablaDeVerbos& tablaDeVerbos() {
         });
 
 #ifndef _WIN32
-        t.pon({"--zfs-pipe-local"}, [](const Peticion& p) -> ExecResult {
-            ExecResult r;
-            if (p.params.size() < 1) {
-                r.rc = 2;
-                ponCodigo(r, "usage", {std::string(p.argv0) + " --zfs-pipe-local <payload-b64>"});
-                return r;
-            }
-            return runZfsPipeLocalCapture(p.params[0]);
-        });
         t.pon({"--repair-alt-mountpoints"}, [](const Peticion& p) -> ExecResult {
             // Fully typed and argument-free apart from the apply switch: it only ever acts
             // on datasets carrying our own savedmountpoint property, so it is safe to

@@ -1005,6 +1005,8 @@ public final class MachinesPage extends JPanel {
         Map<String, Object> keep = Map.of();
         boolean has = false;
         boolean pulled = false;
+        boolean paused = false;
+        boolean ownOnly = false;
         for (StatusModel.ScheduleRow r : StatusModel.scheduleRows(store.machines())) {
             boolean mine = r.machineId().equals(machine) && r.dataset().equals(dataset);
             if (r.kind().equals("pull") && r.peer().equals(here)) {
@@ -1020,6 +1022,8 @@ public final class MachinesPage extends JPanel {
                 } else {
                     keep = r.keep();
                     has = true;
+                    paused = r.state().equals("paused");
+                    ownOnly = r.kind().equals("local");
                 }
             }
         }
@@ -1030,15 +1034,28 @@ public final class MachinesPage extends JPanel {
         if (!pulled) {
             final Map<String, Object> k = keep;
             JPanel row = new JPanel(new BorderLayout(8, 0));
-            row.add(new JLabel(has ? StatusModel.keepText(keep) : L("none", "ninguno")), BorderLayout.CENTER);
-            row.add(button(has ? L("Change…", "Cambiar…") : L("Schedule…", "Programar…"), () -> {
+            String now = !has ? L("none", "ninguno")
+                    : paused ? L("turned off (%1)", "apagados (%1)", StatusModel.keepText(keep))
+                             : StatusModel.keepText(keep);
+            row.add(new JLabel(now), BorderLayout.CENTER);
+            JPanel buttons = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 4, 0));
+            // Setting any value turns it on: «Change…» on a turned-off one is also how it comes back.
+            buttons.add(button(has ? L("Change…", "Cambiar…") : L("Schedule…", "Programar…"), () -> {
                 String flags = Dialogs.askKeep(this, L("Automatic snapshots", "Snapshots automáticos"),
-                        L("How many of each are kept; the older ones are deleted. At least one has to be above 0.",
+                        L("How many of each are kept; the older ones are deleted. At least one must be above 0.",
                           "Cuántos de cada se guardan; los más viejos se borran. Al menos uno tiene que ser mayor que 0."), k);
                 if (flags != null) {
                     act("schedule " + flags + " --on " + url(machine, dataset), L("Schedule changed.", "Programación cambiada."), false, null);
                 }
-            }), BorderLayout.EAST);
+            }));
+            // Turning off keeps what is set (schedule --off). Only for its own snapshots: the
+            // schedule of a copy it sends is changed in Copies.
+            if (has && !paused && ownOnly) {
+                buttons.add(button(L("Turn off", "Apagar"), () -> act("schedule --off --on " + url(machine, dataset),
+                        L("Automatic snapshots turned off; what was set is kept.", "Snapshots automáticos apagados; se conserva lo puesto."),
+                        false, null)));
+            }
+            row.add(buttons, BorderLayout.EAST);
             form.row(L("Automatic snapshots", "Snapshots automáticos"), row);
         }
         w.add(left(form));
@@ -1434,9 +1451,14 @@ public final class MachinesPage extends JPanel {
 
     /** The machines that answer, for a «where to» choice; the given one first chosen. */
     private JComboBox<NewCopyWizard.Item<String>> machinesBox(String first) {
+        return machinesBox(first, false);
+    }
+
+    /** {@code noWindows}: for sending snapshots, which cannot go to or from Windows. */
+    private JComboBox<NewCopyWizard.Item<String>> machinesBox(String first, boolean noWindows) {
         JComboBox<NewCopyWizard.Item<String>> box = new JComboBox<>();
         for (StatusModel.MachineView m : store.machines()) {
-            if (m.connected) {
+            if (m.connected && !(noWindows && m.windows())) {
                 NewCopyWizard.Item<String> it = new NewCopyWizard.Item<>(m.name, m.id);
                 box.addItem(it);
                 if (m.id.equals(first)) {
@@ -1663,7 +1685,7 @@ public final class MachinesPage extends JPanel {
                 "Una vez, a mano. Para una copia que se mantenga al día está «Copiar…» en el resumen. Ninguno de los dos extremos puede ser una máquina Windows: los snapshots no se envían a Windows ni desde él; sus ficheros sí se pueden sincronizar abajo.")));
         {
             JComboBox<String> snap = new JComboBox<>(snaps.toArray(new String[0]));
-            JComboBox<NewCopyWizard.Item<String>> to = machinesBox(machine);
+            JComboBox<NewCopyWizard.Item<String>> to = machinesBox(machine, true);
             JTextField dest = new JTextField(24);
             dest.putClientProperty("JTextField.placeholderText", L("pool/dataset, e.g. backup/photos", "pool/dataset, p. ej. copias/fotos"));
             JCheckBox recursive = new JCheckBox(L("With its children (-R)", "Con sus hijos (-R)"));
@@ -1854,7 +1876,8 @@ public final class MachinesPage extends JPanel {
      */
     private void act(String line, String done, boolean reloadTree, Runnable then) {
         // The machine the line acts on: its first URL («send» names the destination first).
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("zfsm://([^/\\s]+)").matcher(line);
+        // The name ends at «/», at «+» (zfsm://m+path/…) or at a quote.
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("zfsm://([^/\\s+\"]+)").matcher(line);
         String machine = m.find() ? m.group(1) : "";
         acting++;
         store.begin(machine);

@@ -91,21 +91,6 @@ pasar por la caché de lecturas:
 hace falta un puerto abierto en el que trae ni que el origen sepa su dirección. Lo atiende
 `serve.cpp` directamente.
 
-### `--zfs-pipe-local <carga-b64>` (no en Windows)
-
-`zfs send … | zfs recv …` dentro de una misma máquina, tipado y síncrono. La carga es
-base64(array JSON) de **exactamente dos** elementos, cada uno base64(array JSON) con un argv
-sin el `zfs` inicial; el primero tiene que empezar por `send` y el segundo por `recv`. Ejemplo
-decodificado: `[["send","-wLecR","tank/ds@snap"], ["recv","-Fus","tank/backup/ds"]]`.
-
-El daemon monta la tubería él mismo (`pipe()` + `fork()` ×2 + `execvp("zfs", …)`), recoge el
-stderr de las dos puntas y devuelve el rc de `recv` (o el de `send` si `recv` dio 0). **No
-interviene ningún shell.** Rechaza con rc=2 una carga inválida o con otro número de elementos o
-primeros tokens. Sin avance. Hoy el cliente no lo usa: un `send` dentro de la misma máquina va
-también como trabajo `send-to-peer` hacia `127.0.0.1`.
-
-Sustituyó a `--zfs-pipe-local-async`, que ejecutaba `sh -c <cmd>` como root y se retiró.
-
 ### `--mutate-copy-local <carga-b64>`
 
 Copia y sincronización dentro de una máquina. `carga` es base64(array JSON) de cadenas:

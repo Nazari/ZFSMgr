@@ -469,14 +469,9 @@ bool cmdToDir(Estado& e, const LineaAnalizada& linea) {
 
 // `fromdir` NO es la inversa de `todir`, aunque el nombre lo sugiera.
 //
-// Es «Desde Dir»: crea el contenido de un dataset A PARTIR de uno o varios directorios,
-// que pueden estar en OTRA máquina. Por eso no puede ser un RPC como sus tres hermanas: el
-// verbo del agente lee un tar por la entrada estándar y el canal RPC no tiene stdin —lo
-// dice el propio daemon en su comentario—. Se arma la misma tubería que la interfaz:
-//
-//     <ssh origen> tar -c ...  |  <ssh destino> zfsmgr-agent --mutate-advanced-fromdir
-//
-// Se ejecuta EN ESTA máquina, que es la que tiene las credenciales de las dos puntas.
+// It is «From Dir»: it fills a dataset FROM one or more directories, which may be on ANOTHER
+// machine. It goes as a tree between the two daemons (TR::launchTreeJob): the target prepares
+// the directory, the source sends the tree straight to it.
 bool cmdFromDir(Estado& e, const LineaAnalizada& linea) {
     Peticion pet;
     if (!prepara(e, linea, pet)) {
@@ -606,18 +601,10 @@ bool cmdFromDir(Estado& e, const LineaAnalizada& linea) {
     const B::ConnectionProfile src = conSudo(e, *pSrc);
     const B::ConnectionProfile dst = conSudo(e, *pDst);
 
-    // Sin compresión: elegirla exige saber qué hay instalado en LAS DOS puntas, que es una
-    // sonda por máquina. La interfaz la hace porque ya tiene esos datos cacheados.
-    const std::string tarOrigen =
-        H::buildTarSourceCommand(T::isWindowsConnection(src), dir, H::StreamCodec::None);
-    // ── Primero, sin tubería: el árbol entre daemons ─────────────────────────────
-    //
-    // El destino prepara el directorio y se pone a escuchar; el origen le manda el árbol
-    // directamente. Los datos NO pasan por esta máquina, y la copia es incremental.
-    //
-    // Se INTENTA en vez de comprobarse antes: aquí no hay estado cacheado de qué máquina
-    // tiene daemon —eso lo lleva la ventana—, y una llamada que falla dice exactamente lo
-    // mismo que diría la comprobación, sin costar un viaje de más cuando sí se puede.
+    // The tree between daemons: the target prepares the directory and listens, the source
+    // sends it the tree directly. The data does not go through this machine, and the copy is
+    // incremental. It is the ONLY way: there used to be a fallback, a `tar` pipeline through
+    // a shell over SSH on both ends, which skipped the daemons (no shell without a daemon).
     {
         const std::vector<std::string> prepArgv = AV::argvFromDirPrepare(destino.dataset, rel);
         std::string pOut;
@@ -679,75 +666,21 @@ bool cmdFromDir(Estado& e, const LineaAnalizada& linea) {
                              origen.connection.c_str());
                 return true;
             }
-            // Que no se pueda por aquí no es un error de la orden: se sigue por la tubería,
-            // que solo pide daemon en el destino. Se dice por qué, para que no parezca que
-            // se eligió el camino lento porque sí.
             std::fprintf(stderr,
                          TC("t_fromdir_arbol_no",
-                            "el árbol entre daemons no pudo (%s); se sigue "
-                            "por la tubería\n"),
+                            "el árbol entre daemons no pudo (%s): no se ha copiado nada\n"),
                          TR::labelOf(hecho.failure).c_str());
+            e.ultimoRc = 1;
+            return false;
         }
-    }
-
-    // El argv lo compone el módulo, que es el mismo que usa la interfaz. La cadena se deriva
-    // de él —nunca al revés—: aquí hace falta porque lo que se ejecuta es una tubería de
-    // shell, y esa es justamente la punta que no puede ser un RPC.
-    const std::vector<std::string> fdArgv = AV::argvFromDir(destino.dataset, rel);
-    if (fdArgv.empty()) {
-        std::fputs(TC("t_fromdir_destino_malo", "destino no válido para fromdir\n"), stderr);
-        return false;
-    }
-    std::string recibe = B::daemonpayload::unixBinPath();
-    for (const std::string& a : fdArgv) {
-        recibe += " " + B::shSingleQuote(a);
-    }
-
-    // `sshExecFromLocal`: para una conexión LOCAL la orden se queda tal cual; para una SSH
-    // se envuelve en `ssh host '...'`. Así la misma tubería vale para local->local,
-    // local->remoto, remoto->local y remoto->remoto.
-    const auto porSsh = [](const B::ConnectionProfile& p, const std::string& cmd) {
-        if (T::isLocalConnection(p)) {
-            return cmd;
-        }
-        return H::sshBaseCommand(p) + " " + B::shSingleQuote(H::sshUserHost(p)) + " "
-               + B::shSingleQuote(T::wrapRemoteCommand(p, cmd));
-    };
-    // The sudo passwords of both ends travel in the pipeline's stdin: see sudoPipeline.
-    std::string entrada;
-    const std::string tuberia =
-        H::sudoPipeline(src, porSsh(src, H::withSudoCommand(src, tarOrigen)), dst,
-                        porSsh(dst, H::withSudoCommand(dst, recibe)), entrada);
-
-    // Se ejecuta EN ESTA máquina: es la que tiene las credenciales de las dos puntas.
-    B::ConnectionProfile aqui;
-    aqui.id = "local";
-    aqui.connType = "LOCAL";
-    aqui.osType = "Linux";
-    std::string out;
-    std::string err;
-    int rc = -1;
-    if (!T::runSsh(
-            e.ses->transporte, aqui, tuberia, 0, out, err, rc,
-            [](const std::string& l) { std::fprintf(stdout, "%s\n", l.c_str()); },
-            [](const std::string& l) { std::fprintf(stderr, "%s\n", l.c_str()); }, {}, entrada,
-            /*allowAgentRpc=*/false, /*echoOutputToLog=*/e.ses->verboso)
-        || rc != 0) {
-        std::fprintf(stderr, TC("t_fromdir_fa_67991a", "fromdir falló (código %d)\n"), rc);
-        e.ultimoRc = rc == 0 ? 1 : rc;
-        return false;
-    }
-    if (borraOrigen) {
-        // Through the pipe there is no tree to compare against: what was not verified is
-        // not deleted.
+        const std::string detalle = B::trim(pErr).empty() ? B::trim(pOut) : B::trim(pErr);
         std::fprintf(stderr,
-                     TC("t_fromdir_tuberia_no_borra",
-                        "copiado por la tubería, donde no se puede verificar: NO se borra %s\n"),
-                     dir.c_str());
+                     TC("t_fromdir_sin_preparar",
+                        "el destino no pudo preparar el directorio%s%s: no se ha copiado nada\n"),
+                     detalle.empty() ? "" : ": ", detalle.c_str());
         e.ultimoRc = 1;
         return false;
     }
-    return true;
 }
 
 // --- Transferencias entre máquinas.
