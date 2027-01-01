@@ -425,21 +425,39 @@ std::string targetForScheduleMachine(const std::string& target, bool targetIsCli
     return "zfsm://" + trim(clientHost) + "/" + dataset;
 }
 
-std::vector<SnapRef> parseSnapRefs(const std::string& salida, const std::string& dataset) {
+namespace {
+
+std::vector<SnapRef> refsTrasMarca(const std::string& salida, const std::string& prefijo) {
     std::vector<SnapRef> out;
-    const std::string prefijo = dataset + "@";
     for (const std::string& l : split(salida, "\n", true)) {
-        const std::size_t tab = l.find('\t');
-        if (tab == std::string::npos) {
+        const std::vector<std::string> c = split(l, "\t", false);
+        if (c.size() < 2) {
             continue;
         }
-        const std::string nombre = trim(l.substr(0, tab));
+        const std::string nombre = trim(c[0]);
         if (nombre.rfind(prefijo, 0) != 0) {
             continue;
         }
-        out.push_back({nombre.substr(prefijo.size()), trim(l.substr(tab + 1))});
+        SnapRef r{nombre.substr(prefijo.size()), trim(c[1]), 0};
+        if (c.size() > 2) {
+            try {
+                r.txg = std::stoull(trim(c[2]));
+            } catch (...) {
+            }
+        }
+        out.push_back(r);
     }
     return out;
+}
+
+}  // namespace
+
+std::vector<SnapRef> parseSnapRefs(const std::string& salida, const std::string& dataset) {
+    return refsTrasMarca(salida, dataset + "@");
+}
+
+std::vector<SnapRef> parseBookmarkRefs(const std::string& salida, const std::string& dataset) {
+    return refsTrasMarca(salida, dataset + "#");
 }
 
 std::vector<std::string> stillToPrune(const std::vector<std::string>& planned,
@@ -454,7 +472,7 @@ std::vector<std::string> stillToPrune(const std::vector<std::string>& planned,
 }
 
 LevelPlan planLevel(const std::vector<SnapRef>& origen, const std::vector<SnapRef>& destino,
-                    bool destinoExiste) {
+                    bool destinoExiste, const std::vector<SnapRef>& marcasOrigen) {
     LevelPlan plan;
     if (!destinoExiste) {
         plan.kind = LevelPlan::Kind::Full;
@@ -464,10 +482,16 @@ LevelPlan planLevel(const std::vector<SnapRef>& origen, const std::vector<SnapRe
     for (const SnapRef& s : origen) {
         nombreEnOrigen[s.guid] = s.name;
     }
-    // La base: el más nuevo del destino que el origen también tiene.
+    std::map<std::string, const SnapRef*> marcaEnOrigen;  // guid -> bookmark
+    for (const SnapRef& m : marcasOrigen) {
+        marcaEnOrigen.emplace(m.guid, &m);
+    }
+    // La base: el más nuevo del destino que el origen también tiene, como snapshot o, si ya
+    // no lo tiene, como bookmark.
     int base = -1;
     for (int i = static_cast<int>(destino.size()) - 1; i >= 0; --i) {
-        if (nombreEnOrigen.count(destino[static_cast<std::size_t>(i)].guid)) {
+        const std::string& g = destino[static_cast<std::size_t>(i)].guid;
+        if (nombreEnOrigen.count(g) || marcaEnOrigen.count(g)) {
             base = i;
             break;
         }
@@ -486,7 +510,8 @@ LevelPlan planLevel(const std::vector<SnapRef>& origen, const std::vector<SnapRe
         plan.conflicting.push_back(destino[i].name);
     }
     const SnapRef& b = destino[static_cast<std::size_t>(base)];
-    plan.base = nombreEnOrigen[b.guid];
+    const bool desdeMarca = !nombreEnOrigen.count(b.guid);
+    plan.base = desdeMarca ? marcaEnOrigen[b.guid]->name : nombreEnOrigen[b.guid];
     if (!plan.conflicting.empty()) {
         plan.kind =
             LevelPlan::Kind::Conflict;  // with its base: what tells it from «nothing shared»
@@ -499,6 +524,9 @@ LevelPlan planLevel(const std::vector<SnapRef>& origen, const std::vector<SnapRe
     for (int i = 0; i <= base; ++i) {
         const SnapRef& s = destino[static_cast<std::size_t>(i)];
         const auto it = nombreEnOrigen.find(s.guid);
+        if (desdeMarca && i == base) {
+            continue;  // the base itself, kept by a bookmark at the source: never pruned
+        }
         if (it == nombreEnOrigen.end()) {
             // Ya no está en el origen. Solo se poda si es nuestro, y nunca la base, que por
             // definición sí está.
@@ -513,6 +541,29 @@ LevelPlan planLevel(const std::vector<SnapRef>& origen, const std::vector<SnapRe
         if (it->second != s.name && !nombresDelDestino.count(it->second)) {
             plan.renameOnTarget.push_back({s.name, it->second});
         }
+    }
+    if (desdeMarca) {
+        // The bridge: the first source snapshot after the bookmark. Without the txg of either
+        // there is no order to go by, and the newest is taken —`-i` straight to it, the ones in
+        // between not sent— rather than guessing one in the middle.
+        const SnapRef& marca = *marcaEnOrigen[b.guid];
+        for (const SnapRef& s : origen) {
+            if (marca.txg == 0 || s.txg == 0) {
+                break;
+            }
+            if (s.txg > marca.txg) {
+                plan.bridge = s.name;
+                break;
+            }
+        }
+        if (plan.bridge.empty() && !origen.empty()
+            && (marca.txg == 0 || origen.back().txg == 0 || origen.back().txg > marca.txg)) {
+            plan.bridge = origen.back().name;
+        }
+        // Nothing newer at the source: the target already has everything there is.
+        plan.kind = plan.bridge.empty() ? LevelPlan::Kind::UpToDate
+                                        : LevelPlan::Kind::IncrementalFromBookmark;
+        return plan;
     }
     plan.kind = (!origen.empty() && origen.back().guid == b.guid) ? LevelPlan::Kind::UpToDate
                                                                   : LevelPlan::Kind::Incremental;

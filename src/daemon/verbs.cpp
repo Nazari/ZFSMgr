@@ -372,8 +372,9 @@ const TablaDeVerbos& tablaDeVerbos() {
                           {std::string(p.argv0) + " --dump-zfs-snapshot-guids <dataset>"});
                 return r;
             }
-            return runExecCapture("zfs", {"list", "-H", "-p", "-t", "snapshot", "-o", "name,guid",
-                                          "-s", "createtxg", "-d", "1", p.params[0]});
+            return runExecCapture(
+                "zfs", {"list", "-H", "-p", "-t", "snapshot", "-o", "name,guid,createtxg", "-s",
+                        "createtxg", "-d", "1", p.params[0]});
         });
         t.pon({"--dump-zfs-bookmark-guids"}, [](const Peticion& p) -> ExecResult {
             ExecResult r;

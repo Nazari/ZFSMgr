@@ -1,6 +1,18 @@
 {
   "language": "es",
   "translations": {
+    "t_bandera_no_bookmark": "«%s» no vale al crear un bookmark\n",
+    "t_bookmark_creado": "creado %s (de %s)\n",
+    "t_bookmark_necesita_snap": "un bookmark marca un snapshot: create #%s --on @<snapshot> (ahora: %s)\n",
+    "t_bookmark_nombre_malo": "«%s» no sirve como nombre de bookmark: letras, dígitos, «-_.:» y espacio\n",
+    "t_bookmark_sin_nombre": "hace falta un nombre: create #<nombre>\n",
+    "t_destroy_bookmark_bandera": "«%s» no vale al borrar un bookmark: zfs no admite banderas ahí, ni ensayo; no se ha tocado nada\n",
+    "t_pq_destroy_bookmark_pierde": "la posibilidad de mandar a otra copia lo nuevo desde #%1, si no queda el snapshot",
+    "t_pq_destroy_bookmark_queda": "%1, sus snapshots y sus datos",
+    "t_pq_destroy_bookmark_t": "Borrar el bookmark %1 en %2",
+    "t_send_level_marca": "nivelar desde el bookmark %s#%s%s\n",
+    "t_send_level_marca_puente": " (primero hasta @%1)",
+    "t_send_paso_puente": "primer paso, desde el bookmark: trabajo %s en %s\n",
     "t_a_qui_n_1cc417": "A quién.",
     "t_a_todos_2ed0f3": "A todos.",
     "t_a_un_conju_58094e": "A un conjunto con nombre.",

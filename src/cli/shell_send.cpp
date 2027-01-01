@@ -237,6 +237,11 @@ bool cmdSend(Estado& e, const LineaAnalizada& linea) {
     // `--level`: the base is the newest snapshot both sides share, found by guid —a rename on
     // one side does not hide it—, and what travels is everything up to the source snapshot.
     // The same rule as a schedule's levelling (gsa::planLevel), asked here by hand.
+    // With a bookmark as the base and more than one snapshot to carry, the levelling goes in two
+    // steps: `-i #mark` up to the first snapshot after it (this one, sent before the main job),
+    // then `-I` from there. Empty when there is no such first step.
+    std::string puenteSnap;
+    std::string puenteBase;
     if (pet.tiene("--level")) {
         if (!base.empty() || !ficheroOrigen.empty() || !ficheroDestino.empty()
             || pet.tiene("--resume") || pet.tiene("--discard-partial")) {
@@ -264,7 +269,26 @@ bool cmdSend(Estado& e, const LineaAnalizada& linea) {
         }
         const std::vector<B::gsa::SnapRef> deDestino =
             B::gsa::parseSnapRefs(salida, destino.dataset);
-        const B::gsa::LevelPlan plan = B::gsa::planLevel(deOrigen, deDestino, true);
+        // The source's bookmarks count as a base too, except for a replication stream: `-R`
+        // needs a snapshot to start from. Asked quietly: a daemon without the verb just has none.
+        std::vector<B::gsa::SnapRef> marcas;
+        bool replica = false;
+        for (const std::string& b : B::split(banderasSend, " ", true)) {
+            replica =
+                replica
+                || (b.size() > 1 && b[0] == '-' && b[1] != '-' && b.find('R') != std::string::npos);
+        }
+        if (!replica) {
+            std::string out;
+            std::string err;
+            int rc = -1;
+            if (ejecutarAgente(*e.ses, *pOrigen, PET::bookmarkGuids(origen.dataset), out, err, rc,
+                               nullptr, 30000)
+                && rc == 0) {
+                marcas = B::gsa::parseBookmarkRefs(out, origen.dataset);
+            }
+        }
+        const B::gsa::LevelPlan plan = B::gsa::planLevel(deOrigen, deDestino, true, marcas);
         switch (plan.kind) {
             case B::gsa::LevelPlan::Kind::UpToDate:
                 std::fprintf(stderr, TC("t_send_level_al_dia", "%s ya está nivelado con %s\n"),
@@ -274,6 +298,23 @@ bool cmdSend(Estado& e, const LineaAnalizada& linea) {
             case B::gsa::LevelPlan::Kind::Incremental:
                 base = origen.dataset + "@" + plan.base;
                 std::fprintf(stderr, TC("t_send_level_base", "nivelar desde %s\n"), base.c_str());
+                break;
+            case B::gsa::LevelPlan::Kind::IncrementalFromBookmark:
+                if (plan.bridge == origen.snapshot) {
+                    base = origen.dataset + "#" + plan.base;
+                } else {
+                    puenteSnap = origen.dataset + "@" + plan.bridge;
+                    puenteBase = origen.dataset + "#" + plan.base;
+                    base = puenteSnap;
+                }
+                std::fprintf(stderr,
+                             TC("t_send_level_marca", "nivelar desde el bookmark %s#%s%s\n"),
+                             origen.dataset.c_str(), plan.base.c_str(),
+                             puenteSnap.empty()
+                                 ? ""
+                                 : B::format(T("t_send_level_marca_puente", " (primero hasta @%1)"),
+                                             {plan.bridge})
+                                       .c_str());
                 break;
             case B::gsa::LevelPlan::Kind::Conflict:
                 // With no base, the conflict is that nothing is shared at all.
@@ -312,10 +353,20 @@ bool cmdSend(Estado& e, const LineaAnalizada& linea) {
             return false;
         }
         std::string salida;
-        if (!agente(e, origen, PET::sendDryRun(origen.zfsName(), base, banderasSend), salida,
+        if (!puenteSnap.empty()) {
+            std::string primero;
+            if (!agente(e, origen, PET::sendDryRun(puenteSnap, puenteBase, banderasSend), primero,
+                        120000)) {
+                return false;
+            }
+            salida += primero + (primero.empty() || primero.back() == '\n' ? "" : "\n");
+        }
+        std::string segundo;
+        if (!agente(e, origen, PET::sendDryRun(origen.zfsName(), base, banderasSend), segundo,
                     120000)) {
             return false;
         }
+        salida += segundo;
         if (!B::trim(salida).empty()) {
             std::fprintf(stdout, "%s%s", salida.c_str(), salida.back() == '\n' ? "" : "\n");
             std::fflush(stdout);
@@ -493,6 +544,57 @@ bool cmdSend(Estado& e, const LineaAnalizada& linea) {
         std::string motivo;
         return ejecutarAgente(*e.ses, maquina, args, out, err, rc, &motivo, timeoutMs);
     };
+    if (!puenteSnap.empty()) {
+        const TR::Job paso = TR::launchJob(e.ses->transporte, llama, *pOrigen, *pDestino,
+                                           puenteSnap, destino.dataset, puenteBase, banderasSend,
+                                           std::string(), mismaMaquina, e.ses->verboso);
+        if (!paso.ok()) {
+            const std::string detalle = B::trim(paso.detail);
+            std::fprintf(stderr, "%s%s%s\n", TR::labelOf(paso.failure).c_str(),
+                         detalle.empty() ? "" : ": ", detalle.c_str());
+            e.ultimoRc = 1;
+            return false;
+        }
+        std::fprintf(stderr,
+                     TC("t_send_paso_puente", "primer paso, desde el bookmark: trabajo %s en %s\n"),
+                     paso.id.c_str(), origen.connection.c_str());
+        ZfsmUrl maquina;
+        maquina.kind = ZfsmKind::Connection;
+        maquina.connection = origen.connection;
+        // The second step needs the first one received: it is waited for here, even without
+        // --wait. Ctrl-C leaves it running and launches nothing more.
+        while (true) {
+            std::this_thread::sleep_for(std::chrono::seconds(2));
+            if (interrumpido()) {
+                std::fprintf(
+                    stderr,
+                    TC("t_espera_interrumpida",
+                       "se deja de esperar; el trabajo %s sigue en %s («job %s --on %s»)\n"),
+                    paso.id.c_str(), origen.connection.c_str(), paso.id.c_str(),
+                    textoDe(maquina).c_str());
+                e.ultimoRc = 1;
+                return false;
+            }
+            std::string est;
+            if (!agente(e, maquina, PET::jobStatus(paso.id), est, 20000)) {
+                return false;
+            }
+            const auto k = clavesDe(est);
+            const std::string estado = k.count("STATE") ? k.at("STATE") : std::string();
+            if (estado == "running" || estado == "queued") {
+                continue;
+            }
+            if (estado != "done" && estado != "finished") {
+                const std::string err = errorDeTrabajo(k);
+                std::fprintf(stderr, TC("t_trabajo_estado_fin", "trabajo %s: %s%s\n"),
+                             paso.id.c_str(), estado.c_str(),
+                             err.empty() ? "" : (" — " + err).c_str());
+                e.ultimoRc = 1;
+                return false;
+            }
+            break;
+        }
+    }
     const TR::Job trabajo =
         !ficheroDestino.empty()
             ? TR::launchToFileJob(

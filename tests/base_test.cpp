@@ -3739,6 +3739,43 @@ void caso49() {
             p = G::planLevel(origen, {}, true);
             comprobar(p.kind == K::Conflict && p.conflicting.empty(),
                       "nivelar: un destino que existe sin snapshots también");
+
+            // With bookmarks at the source. Source: @a(t10) destroyed, kept as #a; @c(t30),
+            // @d(t40). Target: @old(t5, GSA, gone at the source), @a.
+            const std::vector<S> fuente{{"GSA-daily-c", "30", 30}, {"GSA-daily-d", "40", 40}};
+            const std::vector<S> marcas{{"a", "10", 10}};
+            const std::vector<S> copia{{"GSA-daily-old", "5", 5}, {"GSA-daily-a", "10", 10}};
+            p = G::planLevel(fuente, copia, true, marcas);
+            comprobar(
+                p.kind == K::IncrementalFromBookmark && p.base == "a" && p.bridge == "GSA-daily-c",
+                "level: from a bookmark, up to the first snapshot after it");
+            comprobar(p.pruneOnTarget.size() == 1 && p.pruneOnTarget[0] == "GSA-daily-old",
+                      "level: the base kept by a bookmark is never pruned on the target");
+            p = G::planLevel(fuente, copia, true);
+            comprobar(p.kind == K::Conflict,
+                      "level: without the bookmark, the same target is a conflict");
+            // A shared snapshot wins over a bookmark of the same point.
+            p = G::planLevel({{"GSA-daily-a", "10", 10}, {"GSA-daily-c", "30", 30}}, copia, true,
+                             marcas);
+            comprobar(p.kind == K::Incremental && p.base == "GSA-daily-a",
+                      "level: a shared snapshot is preferred to a bookmark");
+            // Nothing newer than the bookmark at the source: nothing to send.
+            p = G::planLevel({{"GSA-daily-viejo", "3", 3}}, copia, true, marcas);
+            comprobar(p.kind == K::UpToDate, "level: nothing after the bookmark, up to date");
+            // Without txg there is no order: straight to the newest.
+            p = G::planLevel({{"GSA-daily-c", "30"}, {"GSA-daily-d", "40"}}, copia, true,
+                             {{"a", "10"}});
+            comprobar(p.kind == K::IncrementalFromBookmark && p.bridge == "GSA-daily-d",
+                      "level: without txg, from the bookmark to the newest");
+            // A target snapshot after the base that the source does not have: still a conflict.
+            p = G::planLevel(fuente, {{"GSA-daily-a", "10", 10}, {"mio", "99", 99}}, true, marcas);
+            comprobar(p.kind == K::Conflict && p.base == "a" && p.conflicting.size() == 1,
+                      "level: a snapshot of the target after the bookmark base is a conflict");
+            comprobar(
+                G::parseBookmarkRefs("p/d#a\t10\t10\t1700\np/x#b\t11\t11\t1\n", "p/d").size() == 1
+                    && G::parseSnapRefs("p/d@s\t7\t42\n", "p/d")[0].txg == 42
+                    && G::parseSnapRefs("p/d@s\t7\n", "p/d")[0].guid == "7",
+                "level: guids and txgs read, with or without the third column");
         }
 
         // --- La poda por clase, con la base protegida.

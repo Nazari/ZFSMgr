@@ -170,17 +170,26 @@ std::string targetForScheduleMachine(const std::string& target, bool targetIsCli
 struct SnapRef {
     std::string name;
     std::string guid;
+    // The transaction group it was taken in: the order between snapshots and bookmarks of one
+    // dataset. 0 when the listing did not bring it.
+    unsigned long long txg{0};
 };
 
 struct LevelPlan {
     enum class Kind {
-        Full,          // the target does not exist: everything is sent
-        Incremental,   // `send -I @base` up to the newest of the source
-        UpToDate,      // the target already has the newest of the source
-        Conflict,      // sending would destroy something on the target: nothing is sent
+        Full,         // the target does not exist: everything is sent
+        Incremental,  // `send -I @base` up to the newest of the source
+        UpToDate,     // the target already has the newest of the source
+        Conflict,     // sending would destroy something on the target: nothing is sent
+        // The newest point both share is a snapshot the source only keeps as a BOOKMARK:
+        // `send -i #base` up to `bridge`, the first source snapshot after it, and then, if
+        // there are more, `send -I @bridge` up to the newest. So none in between is lost.
+        IncrementalFromBookmark,
     };
     Kind kind{Kind::Full};
-    std::string base;  // source name of the newest common snapshot (empty: none is shared)
+    std::string base;    // source name of the newest common snapshot (empty: none is shared);
+                         // with IncrementalFromBookmark, the name of the source bookmark
+    std::string bridge;  // IncrementalFromBookmark: the first source snapshot after `base`
     // Common snapshots whose name differs: (name on the target, name it must take).
     std::vector<std::pair<std::string, std::string>> renameOnTarget;
     // GSA snapshots of the target, older than the base, that the source no longer has.
@@ -193,8 +202,13 @@ struct LevelPlan {
 // Both lists oldest first, as `zfs list -s creation` gives them. `targetExists` tells «no
 // snapshots» from «no dataset». Only `GSA-` snapshots are ever pruned on the target, and
 // never the base.
+//
+// `sourceBookmarks` (names without the «#») are a base only where no snapshot is: a bookmark
+// keeps a snapshot's guid after the snapshot is destroyed, so the target's copy of it still
+// matches. Not for a replication stream (`send -R`), which needs a snapshot to start from:
+// whoever levels recursively leaves them out.
 LevelPlan planLevel(const std::vector<SnapRef>& source, const std::vector<SnapRef>& target,
-                    bool targetExists);
+                    bool targetExists, const std::vector<SnapRef>& sourceBookmarks = {});
 
 // What is left to prune on the target AFTER the send. A recursive levelling sends with
 // `send -R` and receives with `recv -F`, and with a replication stream `recv -F` itself
@@ -207,7 +221,12 @@ std::vector<std::string> stillToPrune(const std::vector<std::string>& planned,
 
 // The «name\tguid» lines of `zfs list -t snapshot -o name,guid -d 1 <dataset>` as SnapRefs,
 // in the order given. Lines of other datasets are skipped.
+// A third column, when there is one, is the createtxg.
 std::vector<SnapRef> parseSnapRefs(const std::string& zfsList, const std::string& dataset);
+
+// The same for bookmarks: «name\tguid\tcreatetxg…» lines of `zfs list -t bookmark`, names
+// without the «#». Lines of other datasets are skipped.
+std::vector<SnapRef> parseBookmarkRefs(const std::string& zfsList, const std::string& dataset);
 
 // ── Pruning one class ────────────────────────────────────────────────────────
 

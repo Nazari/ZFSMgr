@@ -727,8 +727,9 @@ thread_local GsaFallo t_gsaFalloPar;
 bool gsaSnapshotsDe(const std::string& ds, std::vector<zfsmgr::base::gsa::SnapRef>& out,
                     std::string& error) {
     out.clear();
-    const ExecResult r = runExecCapture("zfs", {"list", "-H", "-p", "-t", "snapshot", "-o",
-                                                "name,guid", "-s", "createtxg", "-d", "1", ds});
+    const ExecResult r =
+        runExecCapture("zfs", {"list", "-H", "-p", "-t", "snapshot", "-o", "name,guid,createtxg",
+                               "-s", "createtxg", "-d", "1", ds});
     if (r.rc != 0) {
         error = trim(r.err).empty() ? "zfs list failed" : trim(r.err);
         return false;
@@ -1629,7 +1630,9 @@ ExecResult gsaEnviaFlujo(bool isLocal, const GsaPeer& peer, const std::string& c
     std::string banderas;
     std::string base;
     for (std::size_t i = 1; i + 1 < sendArgv.size(); ++i) {
-        if (sendArgv[i] == "-I" && i + 2 < sendArgv.size()) {
+        // `-I @snap` or `-i ds#mark`: the base goes apart, and the sender puts back the flag
+        // that fits it (zfsprops::incrementalFlagFor).
+        if ((sendArgv[i] == "-I" || sendArgv[i] == "-i") && i + 2 < sendArgv.size()) {
             base = sendArgv[++i];
             continue;
         }
@@ -1804,7 +1807,18 @@ GsaNivelado gsaNivela(const std::string& ds, bool recursive, const std::string& 
         }
     }
 
-    const G::LevelPlan plan = G::planLevel(origen, destino, destinoExiste);
+    // The source's bookmarks are a base too where its snapshot was pruned; not for a recursive
+    // levelling, whose replication stream needs a snapshot to start from.
+    std::vector<G::SnapRef> marcas;
+    if (!recursive) {
+        const ExecResult m =
+            runExecCapture("zfs", {"list", "-H", "-p", "-t", "bookmark", "-o",
+                                   "name,guid,createtxg", "-s", "createtxg", "-d", "1", ds});
+        if (m.rc == 0) {
+            marcas = G::parseBookmarkRefs(m.out, ds);
+        }
+    }
+    const G::LevelPlan plan = G::planLevel(origen, destino, destinoExiste, marcas);
     if (plan.kind == G::LevelPlan::Kind::Conflict) {
         if (plan.conflicting.empty()) {
             return falla("gsa_target_unrelated", {dstUrl});
@@ -1856,6 +1870,32 @@ GsaNivelado gsaNivela(const std::string& ds, bool recursive, const std::string& 
     if (plan.kind == G::LevelPlan::Kind::UpToDate) {
         res.enviado = ultimo;
         res.guidBase = origen.back().guid;
+    } else if (plan.kind == G::LevelPlan::Kind::IncrementalFromBookmark) {
+        // From the bookmark up to the first snapshot after it, and from there with -I up to
+        // the newest: two streams, so none of the snapshots in between is lost.
+        log("INFO", "GSA level start for " + ds + " -> " + dstUrl + " from #" + plan.base + " to @"
+                        + ultimo + " (through @" + plan.bridge + ")");
+        const std::vector<std::vector<std::string>> pasos = [&]() {
+            std::vector<std::vector<std::string>> v;
+            v.push_back({"send", "-wLec", "-i", ds + "#" + plan.base, ds + "@" + plan.bridge});
+            if (plan.bridge != ultimo) {
+                v.push_back({"send", "-wLec", "-I", "@" + plan.bridge, ds + "@" + ultimo});
+            }
+            return v;
+        }();
+        for (const auto& sendArgv : pasos) {
+            const ExecResult r = gsaEnviaFlujo(isLocal, peer, conexionDestino, sendArgv, dstDataset,
+                                               true, std::string(), avance);
+            if (gsaParado()) {
+                return falla(g_stop.load() ? "daemon_stopping" : "cancelled", {});
+            }
+            if (r.rc != 0) {
+                return fallaEnvio("gsa_send_failed", dstUrl, r);
+            }
+        }
+        res.enviado = ultimo;
+        res.guidBase = origen.back().guid;
+        log("INFO", "GSA level done for " + ds + " -> " + dstUrl + " @" + ultimo);
     } else {
         const bool incremental = (plan.kind == G::LevelPlan::Kind::Incremental);
         // «-e» minúscula: bloques embebidos («-E» no es una bandera de `zfs send`).
