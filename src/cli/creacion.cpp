@@ -28,6 +28,11 @@ Decision queSeCrea(Nivel donde, const std::string& texto) {
         d.que = Objeto::Snapshot;
         return d;
     }
+    // And `#` a bookmark, as in ZFS and in the URL.
+    if (!t.empty() && t.front() == '#') {
+        d.que = Objeto::Bookmark;
+        return d;
+    }
 
     const std::vector<std::string> tramos = zfsmgr::base::split(t, "/", true);
 

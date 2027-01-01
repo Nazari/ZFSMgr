@@ -76,6 +76,40 @@ bool cmdDestroy(Estado& e, const LineaAnalizada& linea) {
         return false;
     }
     const ZfsmUrl& destino = pet.objetivo;
+    // A BOOKMARK: `zfs destroy ds#mark`, which takes no flags and has no dry run. What is lost
+    // is a base for incrementals, not data: it is said, and asked.
+    if (nodoDe(destino) == Nodo::Bookmark) {
+        for (const std::string& b : pet.nativas()) {
+            std::fprintf(stderr,
+                         TC("t_destroy_bookmark_bandera",
+                            "«%s» no vale al borrar un bookmark: zfs no admite banderas ahí, ni "
+                            "ensayo; no se ha tocado nada\n"),
+                         b.c_str());
+            e.ultimoRc = 2;
+            return false;
+        }
+        const std::string objetivo = destino.zfsName();
+        Pregunta q;
+        q.titulo = B::format(T("t_pq_destroy_bookmark_t", "Borrar el bookmark %1 en %2"),
+                             {objetivo, destino.connection});
+        q.sePierde.push_back(B::format(
+            T("t_pq_destroy_bookmark_pierde",
+              "la posibilidad de mandar a otra copia lo nuevo desde #%1, si no queda el snapshot"),
+            {destino.bookmark}));
+        q.seConserva.push_back(B::format(
+            T("t_pq_destroy_bookmark_queda", "%1, sus snapshots y sus datos"), {destino.dataset}));
+        q.maquinas = {destino.connection};
+        if (!confirma(e, q)) {
+            std::fputs(TC("t_cancelado_329c0e", "cancelado\n"), stderr);
+            return false;
+        }
+        std::string out;
+        if (!agente(e, destino, INST::argvDestroy(objetivo, false, INST::Scope::Only), out)) {
+            return false;
+        }
+        std::fprintf(stderr, TC("t_destruido__e8a7d6", "destruido %s\n"), objetivo.c_str());
+        return true;
+    }
     // `-n` is a dry run only where `zfs destroy` does it: a dataset or a snapshot. A file,
     // a connection or a pool (`zpool destroy` has no -n) would be deleted for real, so it is
     // refused there instead of ignored —ignoring it is what destroyed things on 2026-12-22—.
@@ -873,6 +907,15 @@ bool cmdCreate(Estado& e, const LineaAnalizada& linea) {
     // URL: `zfsm://local/tank/datos@ayer`.
     if (pet.uno("texto").rfind('@', 0) == 0) {
         return creaInstantanea(e, pet, destino);
+    }
+    if (d.que == CR::Objeto::Bookmark) {
+        return creaBookmark(e, pet, destino);
+    }
+    // From here on a dataset is created: standing on a bookmark that makes no sense.
+    if (nodoDe(destino) == Nodo::Bookmark) {
+        std::fprintf(stderr, TC("t_orden_sin_bookmark", "«%s» no actúa sobre un bookmark (%s)\n"),
+                     "create", textoDe(destino).c_str());
+        return false;
     }
     if (!exigeDataset(destino)) {
         return false;

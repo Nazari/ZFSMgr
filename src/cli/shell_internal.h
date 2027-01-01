@@ -134,7 +134,7 @@ struct FiltroFilas {
     // Qué filas mira. Un patrón en un tramo de ruta es de HIJOS: «*» no debe sacar las
     // instantáneas, que no son hijos sino `tank/x@algo`. Uno tras la `@` es de
     // INSTANTÁNEAS. El resto —conexiones, pools, propiedades, ficheros— es de todo.
-    enum class Clase { Todo, Hijos, Instantaneas };
+    enum class Clase { Todo, Hijos, Instantaneas, Bookmarks };
     std::string patron;  // el tramo CRUDO, con sus comodines; vacío = sin filtro
     Clase clase{Clase::Todo};
     std::string texto;  // lo que escribió el usuario, para el mensaje de «nada coincide»
@@ -408,6 +408,7 @@ void vaA(Estado& e, const std::string& destino);
 bool cmdCd(Estado& e, const LineaAnalizada& linea);
 bool zfsGeneric(Estado& e, const ZfsmUrl& destino, const std::vector<std::string>& argv);
 bool exigeDataset(const ZfsmUrl& u);
+bool creaBookmark(Estado& e, const Peticion& pet, const ZfsmUrl& destino);
 bool creaInstantanea(Estado& e, const Peticion& pet, const ZfsmUrl& destinoEntrada);
 bool cmdDestroy(Estado& e, const LineaAnalizada& linea);
 bool cmdRollback(Estado& e, const LineaAnalizada& linea);
@@ -997,6 +998,8 @@ struct UrlCruda {
     std::vector<std::string> ruta;  // el pool y los datasets
     bool hayInstantanea{false};
     std::string instantanea;
+    bool hayBookmark{false};
+    std::string bookmark;
     bool haySeccion{false};
     std::string seccion;
     std::vector<std::string> detalle;
@@ -1013,9 +1016,11 @@ struct UrlCruda {
         }
         if (hayInstantanea) {
             t += "@" + instantanea;
+        } else if (hayBookmark) {
+            t += "#" + bookmark;
         }
         if (haySeccion) {
-            t += "#" + seccion;
+            t += B::kSectionMarkStr + seccion;
             for (const std::string& d : detalle) {
                 t += "/" + d;
             }
@@ -1029,7 +1034,7 @@ bool absolutaCruda(const Estado& e, const std::string& textoEntrada, UrlCruda& o
                    std::string& err);
 // Qué es cada pieza de la URL, para saber qué hay que enumerar en ella y qué permite cada
 // orden.
-enum class Pieza { Conexion, Pool, Hijo, Instantanea, Seccion, Detalle };
+enum class Pieza { Conexion, Pool, Hijo, Instantanea, Bookmark, Seccion, Detalle };
 
 // Lo que existe en cada nivel, para casarlo con un patrón. Una llamada al agente por
 // nivel y padre, recordada mientras dura la expansión.
@@ -1071,6 +1076,23 @@ public:
     std::vector<std::string> hijos(const UrlCruda& prefijo) { return deListado(prefijo, false); }
     std::vector<std::string> instantaneas(const UrlCruda& prefijo) {
         return deListado(prefijo, true);
+    }
+
+    std::vector<std::string> bookmarks(const UrlCruda& prefijo) {
+        return enCache("marcas|" + prefijo.texto(), [&](std::vector<std::string>& v) {
+            ZfsmUrl u;
+            std::string out;
+            if (!resolver(prefijo, u) || !agente(e_, u, PET::bookmarkGuids(u.dataset), out)) {
+                return false;
+            }
+            for (const std::string& linea : B::split(out, "\n", true)) {
+                const std::string nombre = B::trim(B::split(linea, "\t", false).front());
+                if (B::startsWith(nombre, u.dataset + "#")) {
+                    v.push_back(nombre.substr(u.dataset.size() + 1));
+                }
+            }
+            return true;
+        });
     }
 
     std::vector<std::string> propiedades(const UrlCruda& prefijo) {

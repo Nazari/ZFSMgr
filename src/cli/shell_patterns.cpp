@@ -33,6 +33,12 @@ UrlCruda parteCruda(const std::string& absoluta) {
         u.instantanea = ruta.substr(arroba + 1);
         ruta = ruta.substr(0, arroba);
     }
+    const std::size_t almohadillaBm = ruta.find('#');
+    if (almohadillaBm != std::string::npos) {
+        u.hayBookmark = true;
+        u.bookmark = ruta.substr(almohadillaBm + 1);
+        ruta = ruta.substr(0, almohadillaBm);
+    }
     if (!ruta.empty()) {
         u.ruta = sinVaciosFinales(B::split(ruta, "/", false));
     }
@@ -48,7 +54,7 @@ bool absolutaCruda(const Estado& e, const std::string& textoEntrada, UrlCruda& o
         out = parteCruda(t);
         return true;
     }
-    if (!t.empty() && (t.front() == '@' || t.front() == B::kSectionMark)) {
+    if (!t.empty() && (t.front() == '@' || t.front() == '#' || t.front() == B::kSectionMark)) {
         if (e.actual.connection.empty()) {
             err = T("t_falta_estar_ds", "hace falta estar en un dataset");
             return false;
@@ -56,8 +62,9 @@ bool absolutaCruda(const Estado& e, const std::string& textoEntrada, UrlCruda& o
         ZfsmUrl limpia = e.actual;
         limpia.section.clear();
         limpia.detail.clear();
-        if (t.front() == '@') {
+        if (t.front() == '@' || t.front() == '#') {
             limpia.snapshot.clear();
+            limpia.bookmark.clear();
         }
         out = parteCruda(B::formatZfsmUrl(limpia) + t);
         return true;
@@ -113,6 +120,9 @@ std::vector<PiezaCruda> piezasDe(const UrlCruda& u) {
     if (u.hayInstantanea) {
         v.push_back({Pieza::Instantanea, u.instantanea});
     }
+    if (u.hayBookmark) {
+        v.push_back({Pieza::Bookmark, u.bookmark});
+    }
     if (u.haySeccion) {
         v.push_back({Pieza::Seccion, u.seccion});
         for (const std::string& d : u.detalle) {
@@ -161,6 +171,10 @@ bool expandeDestinos(Estado& e, const UrlCruda& u, bool filtraUltimo,
                 base.hayInstantanea = true;
                 base.instantanea = valor;
                 break;
+            case Pieza::Bookmark:
+                base.hayBookmark = true;
+                base.bookmark = valor;
+                break;
             case Pieza::Seccion:
                 base.haySeccion = true;
                 base.seccion = valor;
@@ -190,10 +204,11 @@ bool expandeDestinos(Estado& e, const UrlCruda& u, bool filtraUltimo,
                 d.filtro.ocultos = piezas[i].clase == Pieza::Detalle
                                    && (B::toLowerAscii(prefijo.seccion) == "content"
                                        || B::toLowerAscii(prefijo.seccion) == "path");
-                d.filtro.clase = piezas[i].clase == Pieza::Hijo ? FiltroFilas::Clase::Hijos
-                                 : piezas[i].clase == Pieza::Instantanea
-                                     ? FiltroFilas::Clase::Instantaneas
-                                     : FiltroFilas::Clase::Todo;
+                d.filtro.clase =
+                    piezas[i].clase == Pieza::Hijo          ? FiltroFilas::Clase::Hijos
+                    : piezas[i].clase == Pieza::Instantanea ? FiltroFilas::Clase::Instantaneas
+                    : piezas[i].clase == Pieza::Bookmark    ? FiltroFilas::Clase::Bookmarks
+                                                            : FiltroFilas::Clase::Todo;
             }
             if (vistos.insert(d.url + "\n" + d.filtro.patron).second) {
                 out.push_back(d);
@@ -215,6 +230,9 @@ bool expandeDestinos(Estado& e, const UrlCruda& u, bool filtraUltimo,
                     break;
                 case Pieza::Instantanea:
                     candidatos = en.instantaneas(prefijo);
+                    break;
+                case Pieza::Bookmark:
+                    candidatos = en.bookmarks(prefijo);
                     break;
                 case Pieza::Seccion:
                     break;
@@ -365,7 +383,8 @@ bool expandeUnico(Estado& e, const std::string& texto, const std::string& orden,
         // Exigir que exista —como se exige a un tramo literal tras un comodín— hacía
         // imposible justo el caso útil. Se expande la madre y se le pega el nombre.
         if (!hecho && err == "-" && orden == "send" && u.ruta.size() >= 2
-            && !B::hasWildcard(u.ruta.back()) && !u.hayInstantanea && !u.haySeccion) {
+            && !B::hasWildcard(u.ruta.back()) && !u.hayInstantanea && !u.hayBookmark
+            && !u.haySeccion) {
             UrlCruda madre = u;
             const std::string nuevo = madre.ruta.back();
             madre.ruta.pop_back();
@@ -427,7 +446,7 @@ const std::map<std::string, ReglaPatron>& reglasDePatron() {
         {"refresh", {Politica::Varios, {}}},
         {"connect", {Politica::Varios, {}}},
         {"disconnect", {Politica::Varios, {}}},
-        {"destroy", {Politica::VariosModifica, {Pieza::Hijo, Pieza::Instantanea}}},
+        {"destroy", {Politica::VariosModifica, {Pieza::Hijo, Pieza::Instantanea, Pieza::Bookmark}}},
         {"set", {Politica::VariosModifica, {Pieza::Pool, Pieza::Hijo, Pieza::Instantanea}}},
         {"inherit", {Politica::VariosModifica, {Pieza::Pool, Pieza::Hijo, Pieza::Instantanea}}},
         {"mount", {Politica::VariosModifica, {Pieza::Pool, Pieza::Hijo}}},

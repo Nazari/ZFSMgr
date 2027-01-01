@@ -610,7 +610,7 @@ bool pide(const std::string& etiqueta, const std::string& porOmision, std::strin
 
 // ¿Encaja este nodo en lo que la orden pide?
 bool admiteBookmark(const std::string& orden) {
-    static const std::set<std::string> kAdmiten = {};
+    static const std::set<std::string> kAdmiten = {"ls", "info", "create", "destroy"};
     return kAdmiten.count(orden) > 0;
 }
 
@@ -923,11 +923,18 @@ bool aplicaFiltro(Estado& e, Tabla& t, std::initializer_list<std::size_t> column
             }
             std::string nombre = fila[c];
             const bool esSnap = !nombre.empty() && nombre[0] == '@';
-            if (e.filtro.clase == FiltroFilas::Clase::Hijos && esSnap) {
+            const bool esMarca = !nombre.empty() && nombre[0] == '#';
+            if (e.filtro.clase == FiltroFilas::Clase::Hijos && (esSnap || esMarca)) {
                 continue;
             }
             if (e.filtro.clase == FiltroFilas::Clase::Instantaneas) {
                 if (!esSnap) {
+                    continue;
+                }
+                nombre = nombre.substr(1);
+            }
+            if (e.filtro.clase == FiltroFilas::Clase::Bookmarks) {
+                if (!esMarca) {
                     continue;
                 }
                 nombre = nombre.substr(1);

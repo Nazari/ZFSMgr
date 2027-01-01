@@ -628,8 +628,10 @@ bool infoDeObjeto(Estado& e, const ZfsmUrl& destino) {
     t.filas.push_back({"url", textoDe(destino)});
     // Las propiedades que dicen QUÉ es y CÓMO está. Las demás siguen en `ls +properties`.
     const bool esSnapshot = !destino.snapshot.empty();
+    const bool esBookmark = !destino.bookmark.empty();
     const std::vector<std::string> claves =
-        esSnapshot
+        esBookmark ? std::vector<std::string>{"type", "creation", "guid", "createtxg"}
+        : esSnapshot
             ? std::vector<std::string>{"type",          "creation", "used",   "referenced",
                                        "compressratio", "userrefs", "clones", "defer_destroy"}
             : std::vector<std::string>{
@@ -647,7 +649,7 @@ bool infoDeObjeto(Estado& e, const ZfsmUrl& destino) {
         && L::properties(out, props, errProps) && !props.empty();
     // Un pool: además, lo que es del POOL (tamaño, salud, fragmentación…), de `zpool list`.
     const bool esPool = destino.dataset.empty() || destino.dataset == destino.pool;
-    if (esPool && !esSnapshot) {
+    if (esPool && !esSnapshot && !esBookmark) {
         std::string lista;
         B::json::Value raiz;
         if (agente(e, destino, PET::poolList(), lista) && B::json::parse(lista, raiz, nullptr)) {
@@ -706,7 +708,7 @@ bool infoDeObjeto(Estado& e, const ZfsmUrl& destino) {
         return false;
     }
     if (!esPool || esSnapshot) {
-        t.filas.push_back({"kind", esSnapshot ? "snapshot" : "dataset"});
+        t.filas.push_back({"kind", esBookmark ? "bookmark" : esSnapshot ? "snapshot" : "dataset"});
     }
     for (const L::Property& pr : props) {
         if (pr.value.empty() || pr.value == "-") {

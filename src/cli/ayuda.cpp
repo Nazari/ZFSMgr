@@ -1029,6 +1029,7 @@ const std::vector<Orden> kOrdenes = {
       {{"t_create_opts_as", "--opts-as <zfsm://conexión/pool>"}, {"t_create_opts_as_q", "Pool: con las mismas opciones que ese otro pool."}},
       {{"t_prop_valor_4ef240", "prop=valor"}, {"t_dataset_pr_545aca", "Dataset: propiedades del hijo."}},
       {{"t_create_arroba", "@<nombre>"}, {"t_create_arroba_q", "Snapshot del dataset donde está."}},
+      {{"t_create_almohadilla", "#<nombre>"}, {"t_create_almohadilla_q", "Bookmark del snapshot donde está (o de otro bookmark): guarda su sitio, no sus datos, y sirve de base para «send --base #<nombre>»."}},
       {{"t_r_90cdb7", "-r"}, {"t_tambi_n_de_5714fd", "Snapshot: también de los descendientes."}}},
      {{"t_la_contras_46d37f", "La contraseña NUNCA se pasa por argumento: iría en argv y se vería en `ps` para "
       "cualquier usuario de la máquina. O se teclea, o entra por un descriptor."},
@@ -1069,7 +1070,7 @@ const std::vector<Orden> kOrdenes = {
       {{"t_f_0abbcb", "-f"}, {"t_fuerza_aun_e2d851", "Fuerza aunque esté en uso."}}},
      {{"t_destroy_que_borra", "En una CONEXIÓN la quita de la configuración y no toca nada en la máquina. En un "
       "POOL es `zpool destroy` — `zfs destroy` sobre el dataset raíz de un pool no "
-      "funciona—. En un dataset o snapshot, `zfs destroy`. En `+content/<ruta>` borra ESE "
+      "funciona—. En un dataset, snapshot o bookmark, `zfs destroy` (un bookmark sin banderas). En `+content/<ruta>` borra ESE "
       "fichero, o con -r ese directorio; nunca la raíz del dataset, nada bajo .zfs ni de un "
       "snapshot, y no entra en un dataset hijo montado dentro."}},
      // Lo mismo que `create`: en una conexión la quita, en la raíz de un pool destruye el
@@ -1549,7 +1550,7 @@ const std::vector<Orden> kOrdenes = {
     {"send", {"t_transferen_bb3ab8", "Transferencias entre máquinas"}, {"t_destino_bb3347", "<destino>"},
      {"t_manda_una__2d0418", "Manda un snapshot a otro dataset, aquí o en otra máquina."},
      {{{"t_from_insta_ce64b3", "--from <@snapshot>"}, {"t_qu_se_mand_f75c70", "Qué se manda. Sin ella, el sitio actual. También un fichero con un flujo."}},
-      {{"t_base_insta_074a40", "--base <@snapshot>"}, {"t_solo_viaja_e40f1d", "Solo viaja lo que cambió desde ahí («Nivelar»)."}},
+      {{"t_base_insta_074a40", "--base <@snapshot|#bookmark>"}, {"t_solo_viaja_e40f1d", "Solo viaja lo que cambió desde ahí («Nivelar»). Desde un bookmark, sin los snapshots intermedios."}},
       {{"t_send_level", "--level"}, {"t_send_level_q", "La base es el snapshot más nuevo que comparten, por guid: lo que hace «Nivelar»."}},
       {{"t_wait_604867", "--wait"}, {"t_espera_aqu_fba1e7", "Espera aquí a que termine, en vez de devolver el trabajo."}},
       {{"t_send_resume", "--resume"}, {"t_send_resume_q", "Si el destino tiene una recepción que se cortó, la continúa desde donde quedó."}},
@@ -1889,6 +1890,7 @@ bool imprimeAyudaDe(const std::string& nombre, int ancho) {
                         "  zfsm://maq                       una máquina\n"
                         "  zfsm://maq/tank/datos            un pool o un dataset\n"
                         "  zfsm://maq/tank/datos@ayer       un snapshot\n"
+                        "  zfsm://maq/tank/datos#marca      un bookmark\n"
                         "  zfsm://maq/tank/datos+content/a  un fichero o directorio DEL dataset\n"
                         "  zfsm://maq+path/var/log          cualquier ruta de la máquina\n"
                         "  zfsm://w11+path/C:/Users         en Windows, la unidad va primero\n"

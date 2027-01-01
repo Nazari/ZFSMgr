@@ -228,7 +228,9 @@ bool cmdSend(Estado& e, const LineaAnalizada& linea) {
         B::toLowerAscii(origen.connection) == B::toLowerAscii(destino.connection);
 
     std::string base = pet.valor("base");
-    if (!base.empty() && base.front() == '@') {
+    // `@snap` or `#mark` of the source dataset. From a bookmark the daemon sends with `-i`:
+    // only what changed since it, as a bookmark keeps no snapshots in between.
+    if (!base.empty() && (base.front() == '@' || base.front() == '#')) {
         base = origen.dataset + base;
     }
 

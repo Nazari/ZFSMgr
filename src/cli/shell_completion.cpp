@@ -68,6 +68,18 @@ std::vector<std::string> hijosDe(Estado& e, const ZfsmUrl& u) {
                     out.push_back(nombre.substr(prefijo.size()));
                 }
             }
+            // And its bookmarks, as `#mark`: they are not in the listing above.
+            std::string marcas;
+            if (ejecutarAgente(*e.ses, *p, PET::bookmarkGuids(u.dataset), marcas, err, rc, nullptr,
+                               12000)
+                && rc == 0) {
+                for (const std::string& linea : B::split(marcas, "\n", true)) {
+                    const std::string nombre = B::split(linea, "\t", false).front();
+                    if (B::startsWith(nombre, u.dataset + "#")) {
+                        out.push_back(nombre.substr(u.dataset.size()));
+                    }
+                }
+            }
             return out;
         }
     }
@@ -336,13 +348,15 @@ std::vector<std::string> completaEn(Estado& e, const std::string& linea, std::si
     // para preguntar por los hijos del sitio correcto.
     std::string base = parcial;
     std::string cola;
-    const std::size_t corte = base.find_last_of("/@");
+    const std::size_t corte = base.find_last_of("/@#");
     if (corte == std::string::npos) {
         cola = base;
         base.clear();
     } else {
-        cola = base.substr(base[corte] == '@' ? corte : corte + 1);
-        base = base.substr(0, base[corte] == '@' ? corte : corte + 1);
+        // After «@» or «#» the mark stays in the tail: the candidates carry it too.
+        const bool marca = base[corte] == '@' || base[corte] == '#';
+        cola = base.substr(marca ? corte : corte + 1);
+        base = base.substr(0, marca ? corte : corte + 1);
     }
     ZfsmUrl sitio;
     std::string err;
@@ -401,10 +415,18 @@ std::vector<std::string> completaEn(Estado& e, const std::string& linea, std::si
             const Nodo n = nodoDe(elegido);
             bool hayHijos = n == Nodo::Conexion;
             bool hayInstantaneas = false;
+            bool hayBookmarks = false;
             if (n == Nodo::Dataset) {
                 for (const std::string& h : hijosDe(e, elegido)) {
-                    if (!h.empty()) {
-                        (h.front() == '@' ? hayInstantaneas : hayHijos) = true;
+                    if (h.empty()) {
+                        continue;
+                    }
+                    if (h.front() == '@') {
+                        hayInstantaneas = true;
+                    } else if (h.front() == '#') {
+                        hayBookmarks = true;
+                    } else {
+                        hayHijos = true;
                     }
                 }
             }
@@ -413,6 +435,9 @@ std::vector<std::string> completaEn(Estado& e, const std::string& linea, std::si
             }
             if (hayInstantaneas) {
                 sigue.push_back(parcial + "@");
+            }
+            if (hayBookmarks) {
+                sigue.push_back(parcial + "#");
             }
             if (n == Nodo::Dataset || n == Nodo::Snapshot) {
                 sigue.push_back(parcial + B::kSectionMarkStr);

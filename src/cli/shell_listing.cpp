@@ -442,6 +442,28 @@ bool listaDataset(Estado& e, const ZfsmUrl& destino, bool recursivo) {
         t.filas.push_back({esSnap ? "@" + nombre.substr(arroba + 1) : nombre.substr(prefijo.size()),
                            tipo, c[2], c[3], estado, c[8]});
     }
+    // The bookmarks, after the snapshots: they are the dataset's too. They hold no data, so
+    // nothing is used and there is no state. Asked apart (--dump-zfs-list-all does not bring
+    // them) and quietly: a daemon that does not know the verb yet still lists the rest.
+    if (!recursivo) {
+        const auto* perfil = buscarConexion(e.conns, destino.connection);
+        std::string marcas;
+        std::string err;
+        int rc = -1;
+        if (perfil
+            && ejecutarAgente(*e.ses, *perfil, PET::bookmarkGuids(destino.dataset), marcas, err, rc,
+                              nullptr, 20000)
+            && rc == 0) {
+            for (const std::string& linea : B::split(marcas, "\n", true)) {
+                const std::string nombre = B::split(linea, "\t", false).front();
+                const std::size_t alm = nombre.find('#');
+                if (alm == std::string::npos || nombre.substr(0, alm) != destino.dataset) {
+                    continue;
+                }
+                t.filas.push_back({nombre.substr(alm), "bookmark", "-", "-", "-", "-"});
+            }
+        }
+    }
     if (!aplicaFiltro(e, t)) {
         return false;
     }
@@ -1400,8 +1422,8 @@ bool cmdLs(Estado& e, const LineaAnalizada& linea) {
                        stderr);
             return false;
         case Nodo::Bookmark:
-            // Not reached until `ls` admits bookmarks (admiteBookmark).
-            return false;
+            // Nothing hangs from a bookmark: its detail, as `info` gives it.
+            return infoDeObjeto(e, destino);
     }
     return false;
 }
@@ -1580,6 +1602,55 @@ bool creaInstantanea(Estado& e, const Peticion& pet, const ZfsmUrl& destinoEntra
     }
     std::fprintf(stderr, TC("t_creada_s_s_d15312", "creada %s@%s\n"), destino.dataset.c_str(),
                  nombre.c_str());
+    return true;
+}
+
+// `create #mark`: a bookmark of the snapshot one stands on —or names with `--on @snap`—, or a
+// copy of another bookmark (`--on #other`). From a dataset there is nothing to mark yet: which
+// snapshot is a choice, and taking the newest without saying so would be guessing.
+bool creaBookmark(Estado& e, const Peticion& pet, const ZfsmUrl& destino) {
+    std::string nombre = pet.uno("texto");
+    if (!nombre.empty() && nombre.front() == '#') {
+        nombre = nombre.substr(1);
+    }
+    const Nodo n = nodoDe(destino);
+    if (n != Nodo::Snapshot && n != Nodo::Bookmark) {
+        std::fprintf(stderr,
+                     TC("t_bookmark_necesita_snap",
+                        "un bookmark marca un snapshot: create #%s --on @<snapshot> (ahora: %s)\n"),
+                     nombre.c_str(), textoDe(destino).c_str());
+        e.ultimoRc = 2;
+        return false;
+    }
+    if (nombre.empty()) {
+        std::fputs(TC("t_bookmark_sin_nombre", "hace falta un nombre: create #<nombre>\n"), stderr);
+        e.ultimoRc = 2;
+        return false;
+    }
+    for (const std::string& b : pet.nativas()) {
+        std::fprintf(stderr, TC("t_bandera_no_bookmark", "«%s» no vale al crear un bookmark\n"),
+                     b.c_str());
+        e.ultimoRc = 2;
+        return false;
+    }
+    const std::string origen = destino.zfsName();
+    const std::string nuevo = destino.dataset + "#" + nombre;
+    const std::vector<std::string> argv = INST::argvBookmark(origen, nuevo);
+    if (argv.empty()) {
+        std::fprintf(stderr,
+                     TC("t_bookmark_nombre_malo",
+                        "«%s» no sirve como nombre de bookmark: letras, dígitos, «-_.:» y "
+                        "espacio\n"),
+                     nombre.c_str());
+        e.ultimoRc = 2;
+        return false;
+    }
+    std::string out;
+    if (!agente(e, destino, argv, out)) {
+        return false;
+    }
+    std::fprintf(stderr, TC("t_bookmark_creado", "creado %s (de %s)\n"), nuevo.c_str(),
+                 origen.c_str());
     return true;
 }
 
