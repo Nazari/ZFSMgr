@@ -566,8 +566,8 @@ bool cmdSchedule(Estado& e, const LineaAnalizada& linea) {
     if (ejecutar) {
         return cmdScheduleRun(e, destino, pet.tiene("--wait"));
     }
-    // The machines that pull a copy of this dataset, from the holds they keep on it; and
-    // releasing one that is gone for good, so its base stops being kept.
+    // The machines that pull a copy of this dataset, from the bookmarks they keep on it at their
+    // base; and dropping one that is gone for good.
     if (pet.tiene("--pullers") || !pet.valor("release-puller").empty()) {
         std::string out;
         if (!agente(e, destino, PET::gsaPullers(destino.dataset), out, 30000)) {
@@ -627,14 +627,19 @@ bool cmdSchedule(Estado& e, const LineaAnalizada& linea) {
             std::fputs(TC("t_cancelado_329c0e", "cancelado\n"), stderr);
             return false;
         }
+        // Its bookmark is destroyed; a hold, left by a pull cut half-way, is released.
         for (const auto& [etiqueta, snap] : aSoltar) {
             std::string r;
-            if (!agente(e, destino, {"--mutate-zfs-release", etiqueta, snap}, r)) {
+            const std::vector<std::string> args =
+                snap.find('#') != std::string::npos
+                    ? INST::argvDestroy(snap, false, INST::Scope::Only)
+                    : std::vector<std::string>{"--mutate-zfs-release", etiqueta, snap};
+            if (!agente(e, destino, args, r)) {
                 return false;
             }
         }
-        std::fprintf(stderr, TC("t_sch_soltadas", "soltadas %zu retenciones de %s\n"),
-                     aSoltar.size(), soltar.c_str());
+        std::fprintf(stderr, TC("t_sch_soltadas", "quitadas %zu bases de %s\n"), aSoltar.size(),
+                     soltar.c_str());
         return true;
     }
     // Lo que hay puesto AHORA. Se lee siempre, también para escribir: fijar `--daily` no

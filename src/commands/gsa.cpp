@@ -581,6 +581,27 @@ PrunePlan planPrune(const std::vector<std::string>& nombres, const std::string& 
 
 const char* const kPullHoldPrefix = "zfsmgr-pull:";
 
+std::string pullBookmarkName(const std::string& uid, const std::string& dataset) {
+    std::string ds = trim(dataset);
+    std::replace(ds.begin(), ds.end(), '/', ':');
+    return std::string(kPullHoldPrefix) + trim(uid) + ":" + ds;
+}
+
+std::string pullTagOfBookmark(const std::string& nombre) {
+    const std::string n = trim(nombre);
+    if (!startsWith(n, kPullHoldPrefix)) {
+        return {};
+    }
+    const std::string resto = n.substr(std::string(kPullHoldPrefix).size());
+    const std::size_t dos = resto.find(':');
+    if (dos == std::string::npos || dos == 0 || dos + 1 >= resto.size()) {
+        return {};
+    }
+    std::string ds = resto.substr(dos + 1);
+    std::replace(ds.begin(), ds.end(), ':', '/');
+    return std::string(kPullHoldPrefix) + resto.substr(0, dos) + ":" + ds;
+}
+
 std::set<std::string> heldByPullers(const std::string& zfsHolds, const std::string& dataset,
                                     bool recursive) {
     std::set<std::string> out;

@@ -2188,9 +2188,24 @@ ExecResult runPeerCheckCapture(const std::string& id) {
 }
 
 // `--dump-gsa-pullers <dataset>`: the machines that pull a copy of this dataset or a
-// descendant, from the holds they keep on it: «tag<TAB>snapshot<TAB>time», one per hold.
+// descendant, from the bookmarks they keep on it at their base —and the holds of one that is
+// pulling right now—: «tag<TAB>dataset#bookmark or dataset@snapshot<TAB>time», one per line.
 ExecResult runGsaPullersCapture(const std::string& ds) {
     ExecResult r;
+    std::string marcas;
+    const ExecResult bm = runExecCapture(
+        "zfs", {"list", "-H", "-o", "name,creation", "-t", "bookmark", "-r", trim(ds)});
+    for (const std::string& l : splitLines(bm.rc == 0 ? bm.out : std::string())) {
+        const std::vector<std::string> c = zfsmgr::base::split(l, "\t", false);
+        const std::size_t a = c.empty() ? std::string::npos : c[0].find('#');
+        if (c.size() < 2 || a == std::string::npos) {
+            continue;
+        }
+        const std::string etiqueta = zfsmgr::base::gsa::pullTagOfBookmark(c[0].substr(a + 1));
+        if (!etiqueta.empty()) {
+            marcas += etiqueta + "\t" + trim(c[0]) + "\t" + trim(c[1]) + "\n";
+        }
+    }
     const ExecResult refs = runExecCapture(
         "zfs", {"get", "-H", "-o", "name,value", "-t", "snapshot", "-r", "userrefs", trim(ds)});
     if (refs.rc != 0) {
@@ -2204,6 +2219,7 @@ ExecResult runGsaPullersCapture(const std::string& ds) {
         }
     }
     r.rc = 0;
+    r.out = marcas;
     if (conHold.size() == 2) {
         return r;
     }
@@ -2273,6 +2289,7 @@ GsaNivelado gsaTrae(const std::string& ds, const GsaProgramacion& p, bool soloMi
     }
     // The hold that keeps each base on the source while this machine is away.
     const std::string etiqueta = std::string(G::kPullHoldPrefix) + detectMachineUuid() + ":" + ds;
+    const std::string miMarca = G::pullBookmarkName(detectMachineUuid(), ds);
     bool algoQueTraer = false;
     std::vector<std::pair<std::string, std::string>> podar;  // (dataset here, guid to protect)
     // std::map: a parent comes before its children, so a new child has where to land.
@@ -2298,7 +2315,37 @@ GsaNivelado gsaTrae(const std::string& ds, const GsaProgramacion& p, bool soloMi
         if (existe && !gsaSnapshotsDe(aqui, local, err)) {
             return falla("gsa_list_snapshots_failed", {aqui, err});
         }
-        G::LevelPlan plan = G::planLevel(fuente, local, existe);
+        // The source's bookmarks: this machine's own, to know where it points, and any of them
+        // as a base where the source pruned the snapshot. A source that cannot list them just
+        // has none.
+        std::vector<G::SnapRef> marcas;
+        {
+            std::string o;
+            std::string e;
+            if (gsaPeerRpc(par, "--dump-zfs-bookmark-guids", {origenDs}, o, e) == GsaRpc::Ok) {
+                marcas = G::parseBookmarkRefs(o, origenDs);
+            }
+        }
+        G::LevelPlan plan = G::planLevel(fuente, local, existe, marcas);
+        if (plan.kind == G::LevelPlan::Kind::IncrementalFromBookmark) {
+            // The bridge needs the order between the bookmark and the snapshots, the createtxg,
+            // which the tree listing does not bring.
+            std::string o;
+            std::string e;
+            if (gsaPeerRpc(par, "--dump-zfs-snapshot-guids", {origenDs}, o, e) == GsaRpc::Ok) {
+                std::map<std::string, unsigned long long> txg;
+                for (const G::SnapRef& s : G::parseSnapRefs(o, origenDs)) {
+                    txg[s.guid] = s.txg;
+                }
+                for (G::SnapRef& s : fuente) {
+                    const auto it = txg.find(s.guid);
+                    if (it != txg.end()) {
+                        s.txg = it->second;
+                    }
+                }
+                plan = G::planLevel(fuente, local, existe, marcas);
+            }
+        }
         // The dataset that holds the schedule has to exist before the first pull, so an EMPTY
         // one —no snapshots, no children, almost nothing written— is overwritten by the first
         // full receive. Anything with data in it stays a conflict and is not touched.
@@ -2356,10 +2403,10 @@ GsaNivelado gsaTrae(const std::string& ds, const GsaProgramacion& p, bool soloMi
         }
         // The older bases this machine held on that dataset are released: only the newest is
         // its base now.
-        const auto sueltaLasViejas = [&]() {
+        const auto sueltaLasViejas = [&](bool tambienLaNueva) {
             std::vector<std::string> nombres;
             for (const auto& f : fuente) {
-                if (f.name != nuevo) {
+                if (f.name != nuevo || tambienLaNueva) {
                     nombres.push_back(origenDs + "@" + f.name);
                 }
             }
@@ -2378,8 +2425,38 @@ GsaNivelado gsaTrae(const std::string& ds, const GsaProgramacion& p, bool soloMi
                 }
             }
         };
+        // The base of the next pull as a BOOKMARK on the source, at the newest: it outlives the
+        // source's prune, so this copy can be away for as long as it likes without holding back
+        // any data there. With it in place every hold of this machine on the dataset goes, the
+        // newest's too; if it cannot be made, the newest stays held, as before.
+        const auto fijaMarca = [&]() {
+            const std::string nombre = origenDs + "#" + miMarca;
+            const G::SnapRef* actual = nullptr;
+            for (const G::SnapRef& m : marcas) {
+                if (m.name == miMarca) {
+                    actual = &m;
+                }
+            }
+            if (actual != nullptr && actual->guid == fuente.back().guid) {
+                return true;
+            }
+            std::string o;
+            std::string e;
+            if (actual != nullptr
+                && gsaPeerRpc(par, "--mutate-zfs-destroy", {nombre, "0", ""}, o, e) != GsaRpc::Ok) {
+                log("WARN", "GSA pull cannot move " + nombre + ": " + e);
+                return false;
+            }
+            if (gsaPeerRpc(par, "--mutate-zfs-bookmark", {origenDs + "@" + nuevo, nombre}, o, e)
+                != GsaRpc::Ok) {
+                log("WARN", "GSA pull cannot bookmark " + origenDs + "@" + nuevo + ": " + e);
+                return false;
+            }
+            log("INFO", "GSA pull base " + nombre + " -> @" + nuevo);
+            return true;
+        };
         if (plan.kind == G::LevelPlan::Kind::UpToDate) {
-            sueltaLasViejas();
+            sueltaLasViejas(fijaMarca());
             continue;
         }
         // A receive left half-way is discarded: the send starts again from the base, which is
@@ -2392,7 +2469,8 @@ GsaNivelado gsaTrae(const std::string& ds, const GsaProgramacion& p, bool soloMi
                 log("WARN", "GSA pull " + aqui + ": a half-received stream was discarded");
             }
         }
-        const bool incremental = (plan.kind == G::LevelPlan::Kind::Incremental);
+        const bool desdeMarca = (plan.kind == G::LevelPlan::Kind::IncrementalFromBookmark);
+        const bool incremental = (plan.kind == G::LevelPlan::Kind::Incremental) || desdeMarca;
         // WITHOUT -R: -F then only rolls back local changes and never destroys older
         // snapshots, which this machine keeps with its own retention. New datasets arrive
         // with canmount=noauto: one from another machine may say mountpoint=/usr.
@@ -2437,18 +2515,32 @@ GsaNivelado gsaTrae(const std::string& ds, const GsaProgramacion& p, bool soloMi
             }
         };
         log("INFO", "GSA pull start " + origenDs + "@" + nuevo + " -> " + aqui
-                        + (incremental ? " from @" + plan.base : std::string(" (full)")));
-        const ExecResult r = tiraFlujoDelPar(
-            par, {origenDs + "@" + nuevo, incremental ? "@" + plan.base : std::string(), "-wLec"},
-            recv, avance);
-        if (gsaParado()) {
-            devuelve();
-            return falla(g_stop.load() ? "daemon_stopping" : "cancelled", {});
+                        + (desdeMarca    ? " from #" + plan.base + " through @" + plan.bridge
+                           : incremental ? " from @" + plan.base
+                                         : std::string(" (full)")));
+        // (snapshot, base) of each stream: one, or from a bookmark two —`-i #mark` up to the
+        // bridge and `-I` from there—, so none of the snapshots in between is lost.
+        std::vector<std::pair<std::string, std::string>> flujos;
+        if (desdeMarca) {
+            flujos.push_back({origenDs + "@" + plan.bridge, "#" + plan.base});
+            if (plan.bridge != nuevo) {
+                flujos.push_back({origenDs + "@" + nuevo, "@" + plan.bridge});
+            }
+        } else {
+            flujos.push_back(
+                {origenDs + "@" + nuevo, incremental ? "@" + plan.base : std::string()});
         }
-        if (r.rc != 0) {
-            devuelve();
-            return falla(r.code.empty() ? "pull_stream_cut" : r.code,
-                         r.code.empty() ? std::vector<std::string>{conexion} : r.args);
+        for (const auto& [snap, desde] : flujos) {
+            const ExecResult r = tiraFlujoDelPar(par, {snap, desde, "-wLec"}, recv, avance);
+            if (gsaParado()) {
+                devuelve();
+                return falla(g_stop.load() ? "daemon_stopping" : "cancelled", {});
+            }
+            if (r.rc != 0) {
+                devuelve();
+                return falla(r.code.empty() ? "pull_stream_cut" : r.code,
+                             r.code.empty() ? std::vector<std::string>{conexion} : r.args);
+            }
         }
         if (sobrescribe) {
             const ExecResult rm = runExecCapture("zfs", {"destroy", apartado});
@@ -2468,7 +2560,7 @@ GsaNivelado gsaTrae(const std::string& ds, const GsaProgramacion& p, bool soloMi
                 return falla("gsa_snapshot_failed", {aqui, "schedule lost: " + trim(r2.err)});
             }
         }
-        sueltaLasViejas();
+        sueltaLasViejas(fijaMarca());
     }
     if (soloMirar) {
         res.paso.hecho = algoQueTraer;

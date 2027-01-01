@@ -1183,7 +1183,7 @@
     "t_sch_pullers_q": "On the origin: which machines pull a copy of this dataset.",
     "t_sch_release_puller": "--release-puller <tag>",
     "t_sch_release_puller_q": "On the origin: stop protecting that copy's base (a machine that is gone).",
-    "t_sch_soltadas": "released %zu holds of %s\n",
+    "t_sch_soltadas": "dropped %zu bases of %s\n",
     "t_traer_ciclo": "%1 already pulls from %2: it would be a cycle",
     "t_traer_destino_viejo": "the daemon of %1 does not know how to pull yet: «install-daemon --on zfsm://%1»",
     "t_traer_espacio": "warning: %s uses %s and %s has %s free\n",

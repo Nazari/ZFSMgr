@@ -196,10 +196,29 @@ std::vector<std::string> bindAddresses() {
 }
 
 bool pullerMayCall(const std::string& verb, const std::vector<std::string>& args) {
-    static const std::set<std::string> kLectura = {"--health", "--heartbeat", "--dump-zfs-list-all",
-                                                   "--dump-zfs-holds", "--zfs-send-stream"};
+    static const std::set<std::string> kLectura = {"--health",
+                                                   "--heartbeat",
+                                                   "--dump-zfs-list-all",
+                                                   "--dump-zfs-holds",
+                                                   "--zfs-send-stream",
+                                                   "--dump-zfs-bookmark-guids",
+                                                   "--dump-zfs-snapshot-guids"};
     if (kLectura.count(verb) > 0) {
         return true;
+    }
+    // Its base as a bookmark: it may create and destroy only ITS kind, never another bookmark
+    // of the source —someone's base— and never one with flags.
+    const auto marcaDeQueTrae = [](const std::string& nombre) {
+        const std::size_t a = nombre.find('#');
+        return a != std::string::npos && nombre.find('@') == std::string::npos
+               && startsWith(nombre.substr(a + 1), "zfsmgr-pull:");
+    };
+    if (verb == "--mutate-zfs-bookmark") {
+        return args.size() == 2 && marcaDeQueTrae(trim(args[1]));
+    }
+    if (verb == "--mutate-zfs-destroy") {
+        return args.size() == 3 && marcaDeQueTrae(trim(args[0])) && trim(args[1]) == "0"
+               && trim(args[2]).empty();
     }
     // Hold and release: only its own tags. Releasing someone else's hold —another puller's
     // base, a hold put by hand— would let its prune take what that one needs.

@@ -4231,10 +4231,30 @@ void caso49() {
                           && !PE::pullerMayCall("--mutate-zfs-release", {"keep", "p/d@s"})
                           && !PE::pullerMayCall("--mutate-zfs-hold", {"zfsmgr-pull:x"}),
                       "pull credential: holds only its own tags");
-            for (const char* v :
-                 {"--mutate-zfs-destroy", "--mutate-zfs-rollback", "--mutate-zfs-generic",
-                  "--mutate-zpool-generic", "--job-submit", "--mutate-set-peers",
-                  "--zfs-send-to-peer-async", "--mutate-remove-tree"}) {
+            comprobar(
+                PE::pullerMayCall("--mutate-zfs-bookmark", {"p/d@s", "p/d#zfsmgr-pull:u:back:d"})
+                    && PE::pullerMayCall("--mutate-zfs-destroy",
+                                         {"p/d#zfsmgr-pull:u:back:d", "0", ""})
+                    && PE::pullerMayCall("--dump-zfs-bookmark-guids", {"p/d"}),
+                "pull credential: makes and drops its own bookmark");
+            comprobar(
+                !PE::pullerMayCall("--mutate-zfs-bookmark", {"p/d@s", "p/d#otra"})
+                    && !PE::pullerMayCall("--mutate-zfs-destroy", {"p/d#otra", "0", ""})
+                    && !PE::pullerMayCall("--mutate-zfs-destroy", {"p/d#zfsmgr-pull:u:d", "1", ""})
+                    && !PE::pullerMayCall("--mutate-zfs-destroy", {"p/d#zfsmgr-pull:u:d", "0", "r"})
+                    && !PE::pullerMayCall("--mutate-zfs-destroy", {"p/d@zfsmgr-pull:u:d", "0", ""})
+                    && !PE::pullerMayCall("--mutate-zfs-destroy", {"p/d", "0", ""}),
+                "pull credential: no other bookmark, no flags, no snapshot or dataset");
+            igual(zfsmgr::base::gsa::pullBookmarkName("u1", "back/user/srvs"),
+                  std::string("zfsmgr-pull:u1:back:user:srvs"), "pull bookmark: its name");
+            igual(zfsmgr::base::gsa::pullTagOfBookmark("zfsmgr-pull:u1:back:user:srvs"),
+                  std::string("zfsmgr-pull:u1:back/user/srvs"), "pull bookmark: back to the tag");
+            comprobar(zfsmgr::base::gsa::pullTagOfBookmark("otra").empty()
+                          && zfsmgr::base::gsa::pullTagOfBookmark("zfsmgr-pull:u1").empty(),
+                      "pull bookmark: anything else is not one");
+            for (const char* v : {"--mutate-zfs-rollback", "--mutate-zfs-generic",
+                                  "--mutate-zpool-generic", "--job-submit", "--mutate-set-peers",
+                                  "--zfs-send-to-peer-async", "--mutate-remove-tree"}) {
                 comprobar(!PE::pullerMayCall(v, {"zfsmgr-pull:x", "p/d"}),
                           std::string("pull credential: never ") + v);
             }

@@ -254,6 +254,14 @@ PrunePlan planPrune(const std::vector<std::string>& names, const std::string& kl
 // the source's retention while that machine is down, and they do not get in each other's way.
 extern const char* const kPullHoldPrefix;
 
+// The BOOKMARK a pulling machine keeps on the source at the base of its copy, in place of a
+// hold: the source prunes freely and the next pull still goes, from the bookmark. Its name is
+// the tag with the dataset's «/» as «:», as a bookmark name takes no «/».
+std::string pullBookmarkName(const std::string& machineUid, const std::string& localDataset);
+// Back: the tag «zfsmgr-pull:<uid>:<dataset>» of such a bookmark name (without the «#»), or
+// empty if it is not one.
+std::string pullTagOfBookmark(const std::string& bookmarkName);
+
 // The short names of the snapshots of `dataset` held by a pulling machine, from the output of
 // `zfs holds -H <snapshots>` («dataset@snap<TAB>tag<TAB>time», one line per hold). With
 // `recursive`, a hold on a descendant's snapshot of the same name counts too: `zfs destroy -r

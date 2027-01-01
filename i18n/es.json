@@ -1452,7 +1452,7 @@
     "t_sch_run_trabajo": "nivelación en marcha como trabajo %s en %s\n",
     "t_sch_sin_comprobar": "%1: no se pudo comprobar: %2",
     "t_sch_sobra": "«%s» sobra: «schedule status» y «schedule run» son las dos formas con palabra\n",
-    "t_sch_soltadas": "soltadas %zu retenciones de %s\n",
+    "t_sch_soltadas": "quitadas %zu bases de %s\n",
     "t_sch_status_a": "-a",
     "t_sch_status_a_q": "Con «status»: el estado en todas las conexiones.",
     "t_sch_status_bandera": "«%s» no es una bandera de «schedule status»\n",
