@@ -587,6 +587,24 @@ std::string pullBookmarkName(const std::string& uid, const std::string& dataset)
     return std::string(kPullHoldPrefix) + trim(uid) + ":" + ds;
 }
 
+std::string levelBookmarkName(const std::string& destino) {
+    std::string conexion;
+    std::string dataset;
+    if (!splitTarget(destino, conexion, dataset)) {
+        return {};
+    }
+    std::string n = "zfsmgr-level:" + conexion + ":" + dataset;
+    for (char& c : n) {
+        if (c == '/') {
+            c = ':';
+        } else if (!std::isalnum(static_cast<unsigned char>(c)) && c != '-' && c != '_' && c != '.'
+                   && c != ':') {
+            c = '_';
+        }
+    }
+    return n;
+}
+
 std::string pullTagOfBookmark(const std::string& nombre) {
     const std::string n = trim(nombre);
     if (!startsWith(n, kPullHoldPrefix)) {

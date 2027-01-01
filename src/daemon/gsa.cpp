@@ -1921,6 +1921,30 @@ GsaNivelado gsaNivela(const std::string& ds, bool recursive, const std::string& 
         log("INFO", "GSA level done for " + ds + " -> " + dstUrl + " @" + ultimo);
     }
 
+    // 2b) The base as a BOOKMARK here, at what was just levelled: from then on the prune of
+    //     this dataset does not have to keep that snapshot (see the pass), and the next
+    //     levelling goes from the bookmark if the snapshot is gone. Not for a recursive one:
+    //     `send -R` cannot start from a bookmark, so its base snapshot stays protected.
+    if (!recursive) {
+        const std::string marca = G::levelBookmarkName(dstSpec);
+        const std::string completa = ds + "#" + marca;
+        const ExecResult ya =
+            runExecCapture("zfs", {"list", "-H", "-o", "guid", "-t", "bookmark", completa});
+        if (marca.empty()) {
+            // not a dataset URL: levelling would have failed before
+        } else if (ya.rc == 0 && trim(ya.out) == origen.back().guid) {
+            // already there
+        } else {
+            if (ya.rc == 0) {
+                (void)runExecCapture("zfs", {"destroy", completa});
+            }
+            const ExecResult bm = runExecCapture("zfs", {"bookmark", ds + "@" + ultimo, completa});
+            log(bm.rc == 0 ? "INFO" : "WARN",
+                "GSA level base " + completa + " -> @" + ultimo
+                    + (bm.rc == 0 ? std::string() : ": " + trim(bm.err)));
+        }
+    }
+
     // 3) La poda del destino, over what is LEFT after receiving: a recursive levelling
     //    receives with `recv -F` and a replication stream already destroys there what the
     //    source no longer has (see G::stillToPrune). Read again; if that read fails, prune as
@@ -2860,7 +2884,19 @@ std::string gsaProcesaDataset(const std::string& ds, const std::string& selfConn
     // 2) La poda del origen, en cada pasada —su disparador no es que toque un snapshot nuevo
     //    sino que sobren viejos—, salvo con una nivelación en marcha. La base de la
     //    nivelación queda protegida.
-    const std::string guidBase = p.levelOn ? previoNivel["base_guid"].toString() : std::string();
+    std::string guidBase = p.levelOn ? previoNivel["base_guid"].toString() : std::string();
+    // Kept by its bookmark instead (the levelling leaves one, see gsaNivela): the snapshot can
+    // go. Only if the bookmark is there and marks exactly that base; otherwise, protected.
+    if (!guidBase.empty() && !p.recursive) {
+        const std::string marca = zfsmgr::base::gsa::levelBookmarkName(p.dstSpec);
+        const ExecResult m = marca.empty()
+                                 ? ExecResult{}
+                                 : runExecCapture("zfs", {"list", "-H", "-o", "guid", "-t",
+                                                          "bookmark", ds + "#" + marca});
+        if (!marca.empty() && m.rc == 0 && trim(m.out) == guidBase) {
+            guidBase.clear();
+        }
+    }
     int borrados = 0;
     bool baseConservada = false;
     GsaPaso poda;

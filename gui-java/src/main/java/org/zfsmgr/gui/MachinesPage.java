@@ -1120,8 +1120,8 @@ public final class MachinesPage extends JPanel {
             return;
         }
         w.add(section(L("Bookmarks", "Bookmarks")));
-        w.add(note(L("A bookmark marks where a snapshot was, without keeping its data: a copy can still be brought up to date from it after the snapshot is deleted. The machines that pull a copy keep theirs here (zfsmgr-pull:…). Made from a snapshot, in its advanced buttons.",
-                "Un bookmark marca dónde estaba un snapshot, sin guardar sus datos: una copia se puede seguir poniendo al día desde él aunque se borre el snapshot. Las máquinas que traen una copia guardan aquí el suyo (zfsmgr-pull:…). Se hace desde un snapshot, en sus botones avanzados.")));
+        w.add(note(L("A bookmark marks where a snapshot was, without keeping its data: a copy can still be brought up to date from it after the snapshot is deleted. The copies keep theirs here: zfsmgr-pull:… for a machine that pulls one, zfsmgr-level:… for the one this dataset sends. Made from a snapshot, in its advanced buttons.",
+                "Un bookmark marca dónde estaba un snapshot, sin guardar sus datos: una copia se puede seguir poniendo al día desde él aunque se borre el snapshot. Las copias guardan aquí el suyo: zfsmgr-pull:… el de una máquina que la trae, zfsmgr-level:… el de la que este dataset envía. Se hace desde un snapshot, en sus botones avanzados.")));
         if (marks.isEmpty()) {
             w.add(left(Ui.muted(L("None.", "Ninguno."))));
             return;

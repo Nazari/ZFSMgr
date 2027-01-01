@@ -4249,6 +4249,12 @@ void caso49() {
                   std::string("zfsmgr-pull:u1:back:user:srvs"), "pull bookmark: its name");
             igual(zfsmgr::base::gsa::pullTagOfBookmark("zfsmgr-pull:u1:back:user:srvs"),
                   std::string("zfsmgr-pull:u1:back/user/srvs"), "pull bookmark: back to the tag");
+            igual(zfsmgr::base::gsa::levelBookmarkName("zfsm://fc16/back/user/git"),
+                  std::string("zfsmgr-level:fc16:back:user:git"), "level bookmark: its name");
+            igual(zfsmgr::base::gsa::levelBookmarkName("zfsm://mi pc/back/x"),
+                  std::string("zfsmgr-level:mi_pc:back:x"), "level bookmark: no spaces");
+            comprobar(zfsmgr::base::gsa::levelBookmarkName("fc16:back/x").empty(),
+                      "level bookmark: only for a dataset URL");
             comprobar(zfsmgr::base::gsa::pullTagOfBookmark("otra").empty()
                           && zfsmgr::base::gsa::pullTagOfBookmark("zfsmgr-pull:u1").empty(),
                       "pull bookmark: anything else is not one");

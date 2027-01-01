@@ -262,6 +262,12 @@ std::string pullBookmarkName(const std::string& machineUid, const std::string& l
 // empty if it is not one.
 std::string pullTagOfBookmark(const std::string& bookmarkName);
 
+// The bookmark a PUSHING schedule keeps on its own dataset at the last levelled snapshot, so
+// the source's prune no longer has to keep that snapshot: «zfsmgr-level:<connection>:<dataset
+// with «/» as «:»>» of the target. Empty if `target` is not a dataset URL. Anything a bookmark
+// name does not take becomes «_».
+std::string levelBookmarkName(const std::string& target);
+
 // The short names of the snapshots of `dataset` held by a pulling machine, from the output of
 // `zfs holds -H <snapshots>` («dataset@snap<TAB>tag<TAB>time», one line per hold). With
 // `recursive`, a hold on a descendant's snapshot of the same name counts too: `zfs destroy -r
